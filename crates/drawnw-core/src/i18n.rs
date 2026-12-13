@@ -160,6 +160,10 @@ pub enum Msg {
         interface: String,
         first_link: usize,
     },
+    CircuitReused {
+        circuit: String,
+        first_link: usize,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -385,6 +389,14 @@ impl Msg {
             (InterfaceReused { device, interface, first_link }, En) => write!(
                 s,
                 "interface \"{interface}\" of device \"{device}\" is already used by links[{first_link}] (a port can terminate only one cable / carrier link)"
+            ),
+            (CircuitReused { circuit, first_link }, Ja) => write!(
+                s,
+                "回線 \"{circuit}\" は links[{first_link}] ですでに使われています (1 回線につき link は 1 つ)"
+            ),
+            (CircuitReused { circuit, first_link }, En) => write!(
+                s,
+                "circuit \"{circuit}\" is already used by links[{first_link}] (one circuit per link)"
             ),
         };
         s

@@ -48,6 +48,7 @@ pub mod rule {
     pub const F1: &str = "F-1";
     pub const F2: &str = "F-2";
     pub const P1: &str = "P-1";
+    pub const P2: &str = "P-2";
 }
 
 #[derive(Clone, Debug)]

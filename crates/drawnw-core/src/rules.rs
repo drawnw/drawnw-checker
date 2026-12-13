@@ -1,7 +1,7 @@
 //! Semantic constraints from `docs/spec.md`.
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
-//! element (R-7, L-3, P-1) skip silently so one mistake does not cascade.
+//! element (R-7, L-3, P-1, P-2) skip silently so one mistake does not cascade.
 
 use std::collections::HashMap;
 
@@ -148,6 +148,8 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     // ---- links ----
     // P-1: (device, interface) → first cable/carrier link using it.
     let mut used_ports: HashMap<(&str, &str), usize> = HashMap::new();
+    // P-2: circuit → first link using it.
+    let mut used_circuits: HashMap<&str, usize> = HashMap::new();
 
     for (li, link) in doc.links.iter().enumerate() {
         let base = format!("/links/{li}");
@@ -271,7 +273,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
-        // F-1 / R-6
+        // F-1 / R-6 / P-2
         match (ty, &link.circuit) {
             (LinkType::Carrier, None) => {
                 ctx.emit(rule::F1, format!("{base}/type"), Msg::CarrierMissingCircuit)
@@ -286,6 +288,18 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             id: c.clone(),
                         },
                     );
+                } else if let Some(&first_link) = used_circuits.get(c.as_str()) {
+                    // P-2 (only known circuits; an unknown one is R-6's job)
+                    ctx.emit(
+                        rule::P2,
+                        format!("{base}/circuit"),
+                        Msg::CircuitReused {
+                            circuit: c.clone(),
+                            first_link,
+                        },
+                    );
+                } else {
+                    used_circuits.insert(c, li);
                 }
             }
             (_, Some(_)) => ctx.emit(
