@@ -133,6 +133,7 @@ pub enum Msg {
         site: String,
         segment: String,
     },
+    SameEndpoints,
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -297,6 +298,8 @@ impl Msg {
                 s,
                 "site \"{site}\" of device \"{device}\" is not listed in sites of segment \"{segment}\""
             ),
+            (SameEndpoints, Ja) => write!(s, "2 つの端点が同一です"),
+            (SameEndpoints, En) => write!(s, "both endpoints are identical"),
         };
         s
     }

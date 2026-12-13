@@ -183,6 +183,11 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
+        // L-1 (unknown/unknown is L-6's job)
+        if eps[0] == eps[1] && !matches!(eps[0], Endpoint::Unknown { .. }) {
+            ctx.emit(rule::L1, format!("{base}/endpoints/1"), Msg::SameEndpoints);
+        }
+
         // R-6
         if let (LinkType::Carrier, Some(c)) = (ty, &link.circuit) {
             if !circuits.contains_key(c.as_str()) {
