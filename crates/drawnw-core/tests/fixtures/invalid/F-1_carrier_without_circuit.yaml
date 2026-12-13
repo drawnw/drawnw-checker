@@ -1,0 +1,18 @@
+# expect: F-1, F-1
+# F-1: carrier では circuit が必須。省略した場合と null を明示した場合の両方を違反として報告する
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - { id: d, site: hq }
+clouds:
+  - { id: inet, name: Internet }
+links:
+  # F-1: carrier なのに circuit を書いていない
+  - type: carrier
+    endpoints: [{ device: d, interface: wan1 }, { cloud: inet }]
+  # F-1: carrier なのに circuit が null (書いていないのと同じ扱い)
+  - type: carrier
+    endpoints: [{ device: d, interface: wan2 }, { cloud: inet }]
+    circuit: null

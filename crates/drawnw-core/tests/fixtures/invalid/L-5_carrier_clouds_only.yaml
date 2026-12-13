@@ -1,0 +1,14 @@
+# expect: L-5
+# L-5: carrier の端点の少なくとも片側は機器の IF でなければならない
+# 異なるクラウド同士なので L-1 (同一端点) は出ず、L-5 だけが出ることを確かめる
+drawnw: "0.1"
+network: { name: test }
+clouds:
+  - { id: a, name: A }
+  - { id: b, name: B }
+circuits:
+  - { id: k, provider: P, service: S }
+links:
+  - type: carrier
+    endpoints: [{ cloud: a }, { cloud: b }]  # L-5: 両端ともクラウドで機器の IF がない
+    circuit: k

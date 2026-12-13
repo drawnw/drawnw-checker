@@ -1,0 +1,13 @@
+# expect: L-4
+# L-4: wireless の端点は両側とも機器の IF でなければならない
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - { id: d, site: hq }
+clouds:
+  - { id: inet, name: Internet }
+links:
+  - type: wireless
+    endpoints: [{ device: d, interface: radio0 }, { cloud: inet }]  # L-4: wireless の端点にクラウド

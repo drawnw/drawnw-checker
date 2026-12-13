@@ -1,0 +1,22 @@
+# expect: W-6
+# W-6 (チェッカー独自の警告): 解約済み (status: decommissioned) の回線を link から参照しない
+# links は現在ある物理的な接続を記録し、解約済みの回線は履歴として残すもの (ADR-0001 §1) なので矛盾する
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - { id: rt, site: hq }
+clouds:
+  - { id: inet, name: Internet }
+circuits:
+  - { id: old, provider: P, service: S, status: decommissioned }
+  - { id: new, provider: P, service: S, status: active }
+  - { id: kept, provider: P, service: S, status: decommissioned }  # 警告なし: どの link からも参照されていない履歴
+links:
+  - type: carrier
+    endpoints: [{ device: rt, interface: wan1 }, { cloud: inet }]
+    circuit: old  # W-6: 解約済みの回線
+  - type: carrier
+    endpoints: [{ device: rt, interface: wan2 }, { cloud: inet }]
+    circuit: new  # 警告なし: 契約中の回線

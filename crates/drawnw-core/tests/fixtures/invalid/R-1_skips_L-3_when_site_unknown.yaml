@@ -1,0 +1,13 @@
+# expect: R-1
+# 機器のサイトが存在しないときは R-1 だけを報告し、L-3 (cable 両端のサイトの不一致) は報告しない
+# サイトの書き間違いは 1 つの誤りなので、L-3 まで連鎖させないため
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: osaka, name: Osaka }
+devices:
+  - { id: a, site: osaka }
+  - { id: b, site: osak }  # R-1: サイト osak は存在しない (osaka の書き間違い)
+links:
+  - type: cable
+    endpoints: [{ device: a, interface: p1 }, { device: b, interface: p1 }]  # サイトが一致しないが、b のサイトが不明なので L-3 は報告しない

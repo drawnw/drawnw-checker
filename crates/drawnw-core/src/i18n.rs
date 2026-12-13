@@ -1,0 +1,496 @@
+//! Message catalogue (Japanese / English).
+
+use std::fmt::Write as _;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Lang {
+    #[default]
+    En,
+    Ja,
+}
+
+impl Lang {
+    /// Parses a language tag such as `ja`, `ja-JP`, `ja_JP.UTF-8`, `en`, `en-US`.
+    /// Anything that is not Japanese falls back to English.
+    pub fn from_tag(tag: &str) -> Lang {
+        if tag.trim().to_ascii_lowercase().starts_with("ja") {
+            Lang::Ja
+        } else {
+            Lang::En
+        }
+    }
+}
+
+/// Top-level collections of a drawnw file that can be referenced by ID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Sites,
+    Devices,
+    Clouds,
+    Circuits,
+    Segments,
+}
+
+impl Kind {
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Sites => "sites",
+            Kind::Devices => "devices",
+            Kind::Clouds => "clouds",
+            Kind::Circuits => "circuits",
+            Kind::Segments => "segments",
+        }
+    }
+}
+
+/// Every message the checker can emit. Rendering is deferred so one report can be shown in any language.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Msg {
+    // --- YAML stage ---
+    YamlSyntax {
+        info: String,
+    },
+    YamlDuplicateKey {
+        key: String,
+        first_line: usize,
+    },
+    YamlMultipleDocuments,
+    YamlNonScalarKey,
+    YamlUnsupportedTag {
+        tag: String,
+    },
+    YamlTagMismatch {
+        tag: String,
+        text: String,
+    },
+    YamlNonFiniteFloat {
+        text: String,
+    },
+    YamlUnknownAlias,
+    /// An anchor or alias used as a mapping key.
+    YamlKeyAnchor,
+    /// Aliases expand to more nodes than [`crate::yaml::MAX_ALIAS_NODES`].
+    YamlAliasLimit {
+        limit: usize,
+    },
+
+    // --- schema stage ---
+    UnknownField {
+        field: String,
+    },
+    MissingField {
+        field: String,
+    },
+    WrongType {
+        expected: Vec<String>,
+        actual: &'static str,
+    },
+    NotInEnum {
+        options: Vec<String>,
+    },
+    NotConst {
+        expected: String,
+    },
+    /// `drawnw: 0.1` written without quotes.
+    VersionNotString {
+        expected: String,
+    },
+    TooFewItems {
+        limit: u64,
+    },
+    TooManyItems {
+        limit: u64,
+    },
+    DuplicateItems,
+    BelowMinimum {
+        limit: String,
+    },
+    AboveMaximum {
+        limit: String,
+    },
+    BadEndpoint,
+    SchemaOther {
+        detail: String,
+    },
+
+    // --- semantic stage ---
+    DuplicateId {
+        kind: Kind,
+        id: String,
+        first_index: usize,
+    },
+    DuplicateInterface {
+        device: String,
+        name: String,
+        first_index: usize,
+    },
+    UnknownRef {
+        kind: Kind,
+        id: String,
+    },
+    SegmentSiteMismatch {
+        device: String,
+        site: String,
+        segment: String,
+    },
+    SameEndpoints,
+    CloudInCable,
+    CableSiteMismatch {
+        a_device: String,
+        a_site: String,
+        b_device: String,
+        b_site: String,
+    },
+    CloudInWireless,
+    CarrierWithoutDevice,
+    UnknownNotCable {
+        link_type: String,
+    },
+    UnknownBothSides,
+    CarrierMissingCircuit,
+    CircuitNotAllowed {
+        link_type: String,
+    },
+    CableOnlyField {
+        field: &'static str,
+        link_type: String,
+    },
+    InterfaceReused {
+        device: String,
+        interface: String,
+        first_link: usize,
+    },
+    CircuitReused {
+        circuit: String,
+        first_link: usize,
+    },
+    UndeclaredInterface {
+        device: String,
+        interface: String,
+    },
+    InvalidCidr {
+        field: &'static str,
+        value: String,
+    },
+    Ipv6LinkLocal {
+        value: String,
+    },
+    SegmentHostBits {
+        value: String,
+        network: String,
+    },
+    AddressOutsideSegments {
+        address: String,
+        /// Preformatted list such as `hq-staff: 10.0.10.0/24`.
+        segments: String,
+    },
+    DecommissionedCircuit {
+        circuit: String,
+    },
+    CableSameDevice {
+        device: String,
+    },
+}
+
+fn cidr_example(field: &str) -> &'static str {
+    if field == "ipv6" {
+        "2001:db8::1/64"
+    } else {
+        "192.0.2.1/24"
+    }
+}
+
+fn type_name(t: &str, lang: Lang) -> &str {
+    match lang {
+        Lang::En => t,
+        Lang::Ja => match t {
+            "string" => "文字列",
+            "integer" => "整数",
+            "number" => "数値",
+            "boolean" => "真偽値",
+            "array" => "配列",
+            "object" => "オブジェクト",
+            "null" => "null",
+            other => other,
+        },
+    }
+}
+
+fn join_types(types: &[String], lang: Lang) -> String {
+    let sep = match lang {
+        Lang::En => " or ",
+        Lang::Ja => " / ",
+    };
+    types
+        .iter()
+        .map(|t| type_name(t, lang))
+        .collect::<Vec<_>>()
+        .join(sep)
+}
+
+impl Msg {
+    pub fn render(&self, lang: Lang) -> String {
+        use Lang::{En, Ja};
+        use Msg::*;
+        let mut s = String::new();
+        let _ = match (self, lang) {
+            (YamlSyntax { info }, Ja) => write!(s, "YAML の構文エラー: {info}"),
+            (YamlSyntax { info }, En) => write!(s, "YAML syntax error: {info}"),
+            (YamlDuplicateKey { key, first_line }, Ja) => {
+                write!(s, "キー \"{key}\" が重複しています ({first_line} 行目で定義済み)")
+            }
+            (YamlDuplicateKey { key, first_line }, En) => {
+                write!(s, "duplicate key \"{key}\" (first defined on line {first_line})")
+            }
+            (YamlMultipleDocuments, Ja) => {
+                write!(s, "1 つのファイルに書ける YAML 文書は 1 つだけです")
+            }
+            (YamlMultipleDocuments, En) => write!(s, "a file must contain exactly one YAML document"),
+            (YamlNonScalarKey, Ja) => write!(s, "マッピングのキーは文字列でなければなりません"),
+            (YamlNonScalarKey, En) => write!(s, "mapping keys must be scalars"),
+            (YamlUnsupportedTag { tag }, Ja) => write!(s, "タグ {tag} は使えません"),
+            (YamlUnsupportedTag { tag }, En) => write!(s, "unsupported tag {tag}"),
+            (YamlTagMismatch { tag, text }, Ja) => {
+                write!(s, "\"{text}\" はタグ {tag} の値として解釈できません")
+            }
+            (YamlTagMismatch { tag, text }, En) => {
+                write!(s, "\"{text}\" is not a valid value for tag {tag}")
+            }
+            (YamlNonFiniteFloat { text }, Ja) => {
+                write!(s, "\"{text}\" (無限大 / NaN) は使えません")
+            }
+            (YamlNonFiniteFloat { text }, En) => {
+                write!(s, "\"{text}\" (infinity / NaN) is not supported")
+            }
+            (YamlUnknownAlias, Ja) => write!(s, "未定義のアンカーを参照しています"),
+            (YamlUnknownAlias, En) => write!(s, "alias refers to an undefined anchor"),
+            (YamlKeyAnchor, Ja) => {
+                write!(s, "マッピングのキーにはアンカーやエイリアスを使えません")
+            }
+            (YamlKeyAnchor, En) => write!(s, "anchors and aliases cannot be used on mapping keys"),
+            (YamlAliasLimit { limit }, Ja) => {
+                write!(s, "エイリアスの展開結果が大きすぎます (展開できるのは合計 {limit} 要素まで)")
+            }
+            (YamlAliasLimit { limit }, En) => {
+                write!(s, "aliases expand to too many nodes (at most {limit} in total)")
+            }
+
+            (UnknownField { field }, Ja) => {
+                write!(s, "項目 \"{field}\" はスキーマに定義されていません")
+            }
+            (UnknownField { field }, En) => {
+                write!(s, "field \"{field}\" is not defined in the schema")
+            }
+            (MissingField { field }, Ja) => write!(s, "必須の項目 \"{field}\" がありません"),
+            (MissingField { field }, En) => write!(s, "required field \"{field}\" is missing"),
+            (WrongType { expected, actual }, Ja) => write!(
+                s,
+                "型が違います: {} が必要ですが、{} が書かれています",
+                join_types(expected, lang),
+                type_name(actual, lang)
+            ),
+            (WrongType { expected, actual }, En) => write!(
+                s,
+                "expected {}, found {}",
+                join_types(expected, lang),
+                actual
+            ),
+            (NotInEnum { options }, Ja) => {
+                write!(s, "次のいずれかを指定してください: {}", options.join(", "))
+            }
+            (NotInEnum { options }, En) => write!(s, "must be one of: {}", options.join(", ")),
+            (NotConst { expected }, Ja) => write!(s, "値は {expected} でなければなりません"),
+            (NotConst { expected }, En) => write!(s, "value must be {expected}"),
+            (VersionNotString { expected }, Ja) => write!(
+                s,
+                "バージョンは文字列 {expected} で書いてください (引用符がないと数値として読まれます)"
+            ),
+            (VersionNotString { expected }, En) => write!(
+                s,
+                "version must be the string {expected} (without quotes it is read as a number)"
+            ),
+            (TooFewItems { limit }, Ja) => write!(s, "要素は {limit} 個以上必要です"),
+            (TooFewItems { limit }, En) => write!(s, "must have at least {limit} item(s)"),
+            (TooManyItems { limit }, Ja) => write!(s, "要素は {limit} 個以下にしてください"),
+            (TooManyItems { limit }, En) => write!(s, "must have at most {limit} item(s)"),
+            (DuplicateItems, Ja) => write!(s, "配列の要素が重複しています"),
+            (DuplicateItems, En) => write!(s, "array items must be unique"),
+            (BelowMinimum { limit }, Ja) => write!(s, "{limit} 以上の値を指定してください"),
+            (BelowMinimum { limit }, En) => write!(s, "must be greater than or equal to {limit}"),
+            (AboveMaximum { limit }, Ja) => write!(s, "{limit} 以下の値を指定してください"),
+            (AboveMaximum { limit }, En) => write!(s, "must be less than or equal to {limit}"),
+            (BadEndpoint, Ja) => write!(
+                s,
+                "端点は {{ device, interface }} / {{ cloud }} / {{ unknown: true }} のいずれか 1 つの形で書いてください"
+            ),
+            (BadEndpoint, En) => write!(
+                s,
+                "an endpoint must be exactly one of {{ device, interface }}, {{ cloud }} or {{ unknown: true }}"
+            ),
+            (SchemaOther { detail }, Ja) => write!(s, "スキーマ違反: {detail}"),
+            (SchemaOther { detail }, En) => write!(s, "schema violation: {detail}"),
+
+            (DuplicateId { kind, id, first_index }, Ja) => write!(
+                s,
+                "{k}[].id \"{id}\" が重複しています ({k}[{first_index}] で定義済み)",
+                k = kind.key()
+            ),
+            (DuplicateId { kind, id, first_index }, En) => write!(
+                s,
+                "duplicate {k}[].id \"{id}\" (first defined at {k}[{first_index}])",
+                k = kind.key()
+            ),
+            (DuplicateInterface { device, name, first_index }, Ja) => write!(
+                s,
+                "機器 \"{device}\" の IF 名 \"{name}\" が重複しています (interfaces[{first_index}] で定義済み)"
+            ),
+            (DuplicateInterface { device, name, first_index }, En) => write!(
+                s,
+                "duplicate interface name \"{name}\" on device \"{device}\" (first defined at interfaces[{first_index}])"
+            ),
+            (UnknownRef { kind, id }, Ja) => {
+                write!(s, "\"{id}\" は {}[].id に存在しません", kind.key())
+            }
+            (UnknownRef { kind, id }, En) => {
+                write!(s, "\"{id}\" is not defined in {}[].id", kind.key())
+            }
+            (SegmentSiteMismatch { device, site, segment }, Ja) => write!(
+                s,
+                "機器 \"{device}\" の拠点 \"{site}\" が、セグメント \"{segment}\" の sites に含まれていません"
+            ),
+            (SegmentSiteMismatch { device, site, segment }, En) => write!(
+                s,
+                "site \"{site}\" of device \"{device}\" is not listed in sites of segment \"{segment}\""
+            ),
+            (SameEndpoints, Ja) => write!(s, "2 つの端点が同一です"),
+            (SameEndpoints, En) => write!(s, "both endpoints are identical"),
+            (CloudInCable, Ja) => write!(
+                s,
+                "cable の端点には機器の IF を指定してください (クラウドは carrier でのみ使えます)"
+            ),
+            (CloudInCable, En) => write!(
+                s,
+                "cable endpoints must be device interfaces (clouds are only allowed on carrier links)"
+            ),
+            (CableSiteMismatch { a_device, a_site, b_device, b_site }, Ja) => write!(
+                s,
+                "cable の両端の機器は同じ拠点になければなりません: \"{a_device}\" は \"{a_site}\"、\"{b_device}\" は \"{b_site}\""
+            ),
+            (CableSiteMismatch { a_device, a_site, b_device, b_site }, En) => write!(
+                s,
+                "both ends of a cable must be at the same site: \"{a_device}\" is at \"{a_site}\", \"{b_device}\" is at \"{b_site}\""
+            ),
+            (CloudInWireless, Ja) => {
+                write!(s, "wireless の端点は両側とも機器の IF でなければなりません")
+            }
+            (CloudInWireless, En) => {
+                write!(s, "both endpoints of a wireless link must be device interfaces")
+            }
+            (CarrierWithoutDevice, Ja) => {
+                write!(s, "carrier の端点の少なくとも片側は機器の IF でなければなりません")
+            }
+            (CarrierWithoutDevice, En) => {
+                write!(s, "at least one endpoint of a carrier link must be a device interface")
+            }
+            (UnknownNotCable { link_type }, Ja) => write!(
+                s,
+                "接続先不明の端点 {{ unknown: true }} は cable でのみ使えます ({link_type} には使えません)"
+            ),
+            (UnknownNotCable { link_type }, En) => write!(
+                s,
+                "{{ unknown: true }} endpoints are only allowed on cable links, not on {link_type}"
+            ),
+            (UnknownBothSides, Ja) => write!(s, "両方の端点を接続先不明にすることはできません"),
+            (UnknownBothSides, En) => write!(s, "only one endpoint may be {{ unknown: true }}"),
+            (CarrierMissingCircuit, Ja) => write!(s, "carrier には circuit が必須です"),
+            (CarrierMissingCircuit, En) => write!(s, "carrier links require a circuit"),
+            (CircuitNotAllowed { link_type }, Ja) => {
+                write!(s, "circuit は carrier でのみ指定できます ({link_type} には指定できません)")
+            }
+            (CircuitNotAllowed { link_type }, En) => {
+                write!(s, "circuit is only allowed on carrier links, not on {link_type}")
+            }
+            (CableOnlyField { field, link_type }, Ja) => {
+                write!(s, "{field} は cable でのみ指定できます ({link_type} には指定できません)")
+            }
+            (CableOnlyField { field, link_type }, En) => {
+                write!(s, "{field} is only allowed on cable links, not on {link_type}")
+            }
+            (InterfaceReused { device, interface, first_link }, Ja) => write!(
+                s,
+                "機器 \"{device}\" の IF \"{interface}\" は links[{first_link}] ですでに使われています (cable / carrier の端点には 1 回しか使えません)"
+            ),
+            (InterfaceReused { device, interface, first_link }, En) => write!(
+                s,
+                "interface \"{interface}\" of device \"{device}\" is already used by links[{first_link}] (a port can terminate only one cable / carrier link)"
+            ),
+            (CircuitReused { circuit, first_link }, Ja) => write!(
+                s,
+                "回線 \"{circuit}\" は links[{first_link}] ですでに使われています (1 回線につき link は 1 つ)"
+            ),
+            (CircuitReused { circuit, first_link }, En) => write!(
+                s,
+                "circuit \"{circuit}\" is already used by links[{first_link}] (one circuit per link)"
+            ),
+            (UndeclaredInterface { device, interface }, Ja) => write!(
+                s,
+                "IF \"{interface}\" は機器 \"{device}\" の interfaces に宣言されていません (表記の揺れや書き間違いではありませんか)"
+            ),
+            (UndeclaredInterface { device, interface }, En) => write!(
+                s,
+                "interface \"{interface}\" is not declared in the interfaces of device \"{device}\" (possible typo or naming mismatch)"
+            ),
+            (InvalidCidr { field, value }, Ja) => write!(
+                s,
+                "\"{value}\" は {field} の CIDR 形式 (例: {}) として正しくありません",
+                cidr_example(field)
+            ),
+            (InvalidCidr { field, value }, En) => write!(
+                s,
+                "\"{value}\" is not a valid {field} CIDR (e.g. {})",
+                cidr_example(field)
+            ),
+            (Ipv6LinkLocal { value }, Ja) => write!(
+                s,
+                "\"{value}\" はリンクローカルアドレス (fe80::/10) です (自動で付くリンクローカルアドレスは書きません)"
+            ),
+            (Ipv6LinkLocal { value }, En) => write!(
+                s,
+                "\"{value}\" is a link-local address (fe80::/10); automatically assigned link-local addresses are not recorded"
+            ),
+            (SegmentHostBits { value, network }, Ja) => write!(
+                s,
+                "セグメントのアドレス \"{value}\" にホスト部があります (ネットワークアドレス \"{network}\" の誤りではありませんか)"
+            ),
+            (SegmentHostBits { value, network }, En) => write!(
+                s,
+                "segment address \"{value}\" has host bits set (did you mean the network address \"{network}\"?)"
+            ),
+            (AddressOutsideSegments { address, segments }, Ja) => write!(
+                s,
+                "アドレス \"{address}\" は、所属セグメントのアドレス範囲 ({segments}) のどれにも含まれません"
+            ),
+            (AddressOutsideSegments { address, segments }, En) => write!(
+                s,
+                "address \"{address}\" is not within any of the interface's segments ({segments})"
+            ),
+            (DecommissionedCircuit { circuit }, Ja) => write!(
+                s,
+                "解約済み (status: decommissioned) の回線 \"{circuit}\" を参照しています (links には現在ある接続を記録します)"
+            ),
+            (DecommissionedCircuit { circuit }, En) => write!(
+                s,
+                "circuit \"{circuit}\" is decommissioned but referenced by a link (links record existing connections)"
+            ),
+            (CableSameDevice { device }, Ja) => write!(
+                s,
+                "cable が同じ機器 \"{device}\" の IF 同士を結んでいます (機器 ID の書き間違いではありませんか)"
+            ),
+            (CableSameDevice { device }, En) => write!(
+                s,
+                "cable connects two interfaces of the same device \"{device}\" (possible typo in a device ID)"
+            ),
+        };
+        s
+    }
+}

@@ -1,0 +1,21 @@
+# expect: P-2
+# P-2: 1 つの回線を複数の link から参照してはならない (1 契約 1 結線)
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+  - { id: br, name: Branch }
+devices:
+  - { id: a, site: hq }
+  - { id: b, site: br }
+clouds:
+  - { id: vpn, name: VPN }
+circuits:
+  - { id: k, provider: P, service: S }
+links:
+  - type: carrier
+    endpoints: [{ device: a, interface: wan }, { cloud: vpn }]
+    circuit: k
+  - type: carrier
+    endpoints: [{ device: b, interface: wan }, { cloud: vpn }]
+    circuit: k  # P-2: 回線 k は 1 本目の carrier で使用済み

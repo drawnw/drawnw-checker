@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown, wasm32-wasip1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # WASI build of the CLI, run under Node's WASI implementation
+      - run: cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+      - run: |
+          node --no-warnings scripts/run-wasi.mjs target/wasm32-wasip1/wasm-release/drawnw-check.wasm \
+            /w/crates/drawnw-core/tests/fixtures/valid/reference_example.yaml
+      # Browser / Node bindings
+      - run: cargo install wasm-bindgen-cli --version "$(cargo metadata --format-version 1 | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')" --locked
+      - run: cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release
+      - run: wasm-bindgen --target nodejs --out-dir pkg-node target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+      - run: node scripts/smoke-wasm.cjs pkg-node
+      - run: wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drawnw-wasm-web
+          path: pkg

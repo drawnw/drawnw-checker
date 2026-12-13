@@ -1,1 +1,120 @@
-# netdsl-checker
+# drawnw-checker
+
+[drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
+`docs/spec.md` の制約による整合性チェックで検査するツール。
+Windows / macOS / Linux のネイティブ CLI、WASI、ブラウザ (wasm-bindgen) で動く。
+
+## 使い方 (CLI)
+
+```console
+$ cargo install --path crates/drawnw-cli
+$ drawnw-check network.yaml
+error[R-1]: "osaka" は sites[].id に存在しません
+ --> network.yaml:7:11
+  |
+7 |     site: osaka
+  |           ^^^^^
+  = /devices/0/site
+
+1 個のファイルを検査しました: 1 件のエラー
+```
+
+| オプション | 説明 |
+|---|---|
+| `<FILE>...` | 検査するファイル。`-` で標準入力 |
+| `--format human\|json` | 出力形式 (既定: `human`) |
+| `--lang auto\|ja\|en` | メッセージの言語 (既定: `LC_ALL` / `LC_MESSAGES` / `LANG` / OS の設定から判定) |
+| `--color auto\|always\|never` | 色付け (`NO_COLOR` にも従う) |
+| `--print-schema` | 埋め込みのスキーマを JSON で出力 |
+
+終了コード: `0` エラーなし (警告のみの場合も含む) / `1` 違反あり / `2` 読み込み・使い方のエラー
+
+## 検査の流れ
+
+1. **YAML** — 位置情報付きで読む。YAML 1.2 core schema で解釈する (`yes` は文字列、`0.1` は数値)。
+   重複キー・複数文書・未対応のタグ・キーに付けたアンカーやエイリアス・展開すると大きくなりすぎるエイリアスはエラー (ルール ID `YAML`)
+2. **スキーマ** — JSON Schema 2020-12 で検証する (ルール ID `SCHEMA`)。違反があればここで終了する
+3. **整合性チェック** — スキーマでは表せない、要素どうしの矛盾 (ID の重複、存在しない ID の参照、組み合わせてはいけない項目など) を検査する。
+   spec.md の U-1〜P-2 (spec.md では「意味的制約」と呼ぶ。ルール ID は spec.md のもの)
+4. **警告** — チェッカー独自の注意通知 (ルール ID `W-*`)。エラーではなく、終了コードにも影響しない
+
+整合性チェックの解釈:
+
+- `null` は省略と同じ扱い。`carrier` で `circuit: null` は F-1 違反、`cable` で `circuit: null` は違反ではない
+- `{ unknown: true }` に関する違反はすべて L-6 として報告する (両端不明の cable は L-2 ではなく L-6)
+- L-5 は両端ともクラウドの場合に報告する (unknown を含む場合は L-6 のみ)
+- 参照が壊れている場合 (R-1 / R-4 など)、それに依存する R-7 / L-3 は報告しない
+- P-1 は同じ link 内の重複を数えない (L-1 で報告済み)。IF 名は完全一致で比較する
+- P-2 / R-6 は `carrier` の link のみ対象 (他の type の `circuit` は F-1 で報告済み)
+
+警告 (spec.md にはない、チェッカー独自のもの):
+
+| ID | 内容 |
+|---|---|
+| W-1 | `interfaces` を宣言している機器で、link 端点の `interface` が宣言にない名前 (表記の揺れ・書き間違いの可能性)。仕様では宣言は不要なので、`interfaces` を書いていない機器は対象外 |
+| W-2 | IF / セグメントの `ipv4` / `ipv6` が CIDR 形式 (`アドレス/プレフィックス長`) として正しくない。欄と異なる種類のアドレスも含む |
+| W-3 | IF の `ipv6` に IPv6 リンクローカルアドレス (fe80::/10) が書かれている (reference.md: 書かない)。ゾーン ID 付き (`fe80::1%eth0/64`) も W-2 ではなくこちらで報告する |
+| W-4 | セグメントの `ipv4` / `ipv6` にホスト部がある (`10.0.10.1/24` など。ネットワークアドレスを書く欄) |
+| W-5 | IF のアドレスが、所属セグメントのアドレス範囲のどれにも含まれない。所属セグメントに同じ種類のアドレスが書かれている場合のみ判定 |
+| W-6 | link が解約済み (`status: decommissioned`) の回線を参照している |
+| W-7 | cable が同じ機器の異なる IF 同士を結んでいる (同じ IF 同士は L-1) |
+
+## ブラウザ / Node.js から使う
+
+```console
+$ cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release
+$ wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+```
+
+```js
+import init, { check, checkText, schema } from "./pkg/drawnw_wasm.js";
+await init();
+
+const result = check(yamlText, navigator.language); // { ok, errorCount, warningCount, diagnostics: [...] }
+for (const d of result.diagnostics) {
+  console.log(d.rule, d.span?.start.line, d.message);
+}
+console.log(checkText(yamlText, "network.yaml", "ja")); // CLI と同じ表示
+```
+
+TypeScript の型定義 (`CheckResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
+
+## WASI
+
+```console
+$ cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+$ wasmtime run --dir . target/wasm32-wasip1/wasm-release/drawnw-check.wasm network.yaml
+```
+
+## 構成
+
+| クレート | 内容 |
+|---|---|
+| `crates/drawnw-core` | 検査本体。I/O を持たない (`check(&str) -> Report`) |
+| `crates/drawnw-cli` | CLI (`drawnw-check`) |
+| `crates/drawnw-wasm` | wasm-bindgen のバインディング |
+
+スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule として `crates/drawnw-core/spec/` に置き、
+`spec/schema/drawnw.schema.yaml` をビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。
+
+## 開発
+
+```console
+$ git clone --recurse-submodules <このリポジトリ>
+$ cargo test --workspace
+```
+
+既に clone 済みなら `git submodule update --init` で取得する。
+スキーマを更新するときは submodule を進めてコミットする。
+
+```console
+$ git -C crates/drawnw-core/spec fetch
+$ git -C crates/drawnw-core/spec checkout <コミット>
+$ git add crates/drawnw-core/spec
+```
+
+テスト用のファイルは `crates/drawnw-core/tests/fixtures/` にある。
+
+- `valid/`: エラーがないこと (警告は出てもよい)
+- `invalid/`: 1 行目の `# expect: R-1, ...` と、報告されたルール ID の一覧が一致すること
+- `warning/`: `invalid/` と同じ形式で、報告されるのが警告だけであること

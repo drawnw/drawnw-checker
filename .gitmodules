@@ -1,0 +1,3 @@
+[submodule "crates/drawnw-core/spec"]
+	path = crates/drawnw-core/spec
+	url = ../../drawnw/spec.git
