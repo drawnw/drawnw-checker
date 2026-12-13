@@ -59,7 +59,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         Kind::Devices,
         doc.devices.iter().map(|d| d.id.as_str()),
     );
-    index_ids(ctx, Kind::Clouds, doc.clouds.iter().map(|c| c.id.as_str()));
+    let clouds = index_ids(ctx, Kind::Clouds, doc.clouds.iter().map(|c| c.id.as_str()));
     index_ids(
         ctx,
         Kind::Circuits,
@@ -144,19 +144,27 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             &eps[..]
         };
 
-        // R-4
+        // R-4 / R-5
         for (ei, ep) in distinct.iter().enumerate() {
-            if let Endpoint::Device { device, .. } = ep {
-                if !devices.contains_key(device.as_str()) {
-                    ctx.emit(
+            match ep {
+                Endpoint::Device { device, .. } if !devices.contains_key(device.as_str()) => ctx
+                    .emit(
                         rule::R4,
                         format!("{base}/endpoints/{ei}/device"),
                         Msg::UnknownRef {
                             kind: Kind::Devices,
                             id: device.clone(),
                         },
-                    );
-                }
+                    ),
+                Endpoint::Cloud { cloud } if !clouds.contains_key(cloud.as_str()) => ctx.emit(
+                    rule::R5,
+                    format!("{base}/endpoints/{ei}/cloud"),
+                    Msg::UnknownRef {
+                        kind: Kind::Clouds,
+                        id: cloud.clone(),
+                    },
+                ),
+                _ => {}
             }
         }
     }
