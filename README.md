@@ -27,7 +27,7 @@ error[R-1]: "osaka" は sites[].id に存在しません
 | `--color auto\|always\|never` | 色付け (`NO_COLOR` にも従う) |
 | `--print-schema` | 埋め込みのスキーマを JSON で出力 |
 
-終了コード: `0` 問題なし / `1` 違反あり / `2` 読み込み・使い方のエラー
+終了コード: `0` エラーなし (警告のみの場合も含む) / `1` 違反あり / `2` 読み込み・使い方のエラー
 
 ## 検査の流れ
 
@@ -36,6 +36,7 @@ error[R-1]: "osaka" は sites[].id に存在しません
 2. **スキーマ** — JSON Schema 2020-12 で検証する (ルール ID `SCHEMA`)。違反があればここで終了する
 3. **整合性チェック** — スキーマでは表せない、要素どうしの矛盾 (ID の重複、存在しない ID の参照、組み合わせてはいけない項目など) を検査する。
    spec.md の U-1〜P-2 (spec.md では「意味的制約」と呼ぶ。ルール ID は spec.md のもの)
+4. **警告** — チェッカー独自の注意通知 (ルール ID `W-*`)。エラーではなく、終了コードにも影響しない
 
 整合性チェックの解釈:
 
@@ -57,7 +58,7 @@ $ wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-rel
 import init, { check, checkText, schema } from "./pkg/drawnw_wasm.js";
 await init();
 
-const result = check(yamlText, navigator.language); // { ok, errorCount, diagnostics: [...] }
+const result = check(yamlText, navigator.language); // { ok, errorCount, warningCount, diagnostics: [...] }
 for (const d of result.diagnostics) {
   console.log(d.rule, d.span?.start.line, d.message);
 }

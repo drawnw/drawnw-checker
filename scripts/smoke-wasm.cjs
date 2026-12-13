@@ -5,7 +5,7 @@ const assert = require("assert");
 const w = require(path.resolve(process.argv[2], "drawnw_wasm.js"));
 
 const ok = w.check('drawnw: "0.1"\nnetwork: { name: t }\n', "en");
-assert.deepStrictEqual(ok, { ok: true, errorCount: 0, diagnostics: [] });
+assert.deepStrictEqual(ok, { ok: true, errorCount: 0, warningCount: 0, diagnostics: [] });
 
 const bad = w.check('drawnw: "0.1"\nnetwork: { name: t }\ndevices:\n  - { id: d, site: x }\n', "ja");
 assert.strictEqual(bad.ok, false);

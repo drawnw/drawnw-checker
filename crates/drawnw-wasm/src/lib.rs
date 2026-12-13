@@ -3,7 +3,7 @@
 //! ```js
 //! import init, { check, checkText } from "./pkg/drawnw_wasm.js";
 //! await init();
-//! const result = check(yamlText, "ja");   // { ok, errorCount, diagnostics: [...] }
+//! const result = check(yamlText, "ja");   // { ok, errorCount, warningCount, diagnostics: [...] }
 //! console.log(checkText(yamlText, "net.yaml", "en"));
 //! ```
 
@@ -16,7 +16,7 @@ const TS_TYPES: &str = r#"
 export interface Pos { line: number; column: number }
 export interface Span { start: Pos; end: Pos }
 export interface Diagnostic {
-  /** "YAML" | "SCHEMA" | spec.md rule ID such as "R-1" */
+  /** "YAML" | "SCHEMA" | spec.md rule ID such as "R-1" | checker warning such as "W-1" */
   rule: string;
   severity: "error" | "warning";
   /** JSON Pointer to the offending value */
@@ -24,7 +24,7 @@ export interface Diagnostic {
   span: Span | null;
   message: string;
 }
-export interface CheckResult { ok: boolean; errorCount: number; diagnostics: Diagnostic[] }
+export interface CheckResult { ok: boolean; errorCount: number; warningCount: number; diagnostics: Diagnostic[] }
 "#;
 
 #[derive(Serialize)]
@@ -32,6 +32,7 @@ export interface CheckResult { ok: boolean; errorCount: number; diagnostics: Dia
 struct CheckResult {
     ok: bool,
     error_count: usize,
+    warning_count: usize,
     diagnostics: Vec<RenderedDiagnostic>,
 }
 
@@ -52,6 +53,7 @@ pub fn check(src: &str, lang: Option<String>) -> Result<JsValue, JsError> {
     to_js(&CheckResult {
         ok: report.is_ok(),
         error_count: report.error_count(),
+        warning_count: report.warning_count(),
         diagnostics: report.to_rendered(lang_of(lang)),
     })
 }

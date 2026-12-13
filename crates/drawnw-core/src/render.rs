@@ -158,12 +158,16 @@ pub fn report(report: &Report, src: &str, file: &str, lang: Lang, style: Style) 
 }
 
 /// One-line summary for a set of checked files.
-pub fn summary(files: usize, errors: usize, lang: Lang) -> String {
-    match (lang, errors) {
-        (Lang::Ja, 0) => format!("{files} 個のファイルを検査しました: 問題はありません"),
-        (Lang::Ja, n) => format!("{files} 個のファイルを検査しました: {n} 件のエラー"),
-        (Lang::En, 0) => format!("checked {files} file(s): no problems found"),
-        (Lang::En, n) => format!("checked {files} file(s): {n} error(s)"),
+pub fn summary(files: usize, errors: usize, warnings: usize, lang: Lang) -> String {
+    match (lang, errors, warnings) {
+        (Lang::Ja, 0, 0) => format!("{files} 個のファイルを検査しました: 問題はありません"),
+        (Lang::Ja, e, 0) => format!("{files} 個のファイルを検査しました: {e} 件のエラー"),
+        (Lang::Ja, e, w) => {
+            format!("{files} 個のファイルを検査しました: {e} 件のエラー, {w} 件の警告")
+        }
+        (Lang::En, 0, 0) => format!("checked {files} file(s): no problems found"),
+        (Lang::En, e, 0) => format!("checked {files} file(s): {e} error(s)"),
+        (Lang::En, e, w) => format!("checked {files} file(s): {e} error(s), {w} warning(s)"),
     }
 }
 

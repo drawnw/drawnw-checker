@@ -67,6 +67,7 @@ enum ColorArg {
 struct JsonOutput<'a> {
     files: Vec<JsonFile<'a>>,
     error_count: usize,
+    warning_count: usize,
 }
 
 #[derive(Serialize)]
@@ -164,6 +165,7 @@ fn main() -> ExitCode {
     // Files that could be read; unreadable ones are reported separately and not counted.
     let mut checked = 0;
     let mut error_count = 0;
+    let mut warning_count = 0;
     let mut io_failed = false;
     let mut json_files = Vec::new();
     let mut first_output = true;
@@ -192,6 +194,7 @@ fn main() -> ExitCode {
         checked += 1;
         let report = check(&src);
         error_count += report.error_count();
+        warning_count += report.warning_count();
         match cli.format {
             Format::Human => {
                 if !report.diagnostics.is_empty() {
@@ -220,12 +223,17 @@ fn main() -> ExitCode {
             if !first_output {
                 let _ = writeln!(stdout);
             }
-            let _ = writeln!(stderr, "{}", render::summary(checked, error_count, lang));
+            let _ = writeln!(
+                stderr,
+                "{}",
+                render::summary(checked, error_count, warning_count, lang)
+            );
         }
         Format::Json => {
             let out = JsonOutput {
                 files: json_files,
                 error_count,
+                warning_count,
             };
             let _ = writeln!(
                 stdout,

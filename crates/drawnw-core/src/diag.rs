@@ -27,6 +27,7 @@ pub enum Severity {
 
 /// Rule identifiers. Semantic rules use the IDs from `docs/spec.md`;
 /// `YAML` and `SCHEMA` cover the two stages that precede them.
+/// `W-*` are warnings defined by this checker, not by the spec.
 pub mod rule {
     pub const YAML: &str = "YAML";
     pub const SCHEMA: &str = "SCHEMA";
@@ -72,6 +73,13 @@ impl Diagnostic {
         }
     }
 
+    pub fn warning(rule: &'static str, pointer: impl Into<String>, msg: Msg) -> Self {
+        Self {
+            severity: Severity::Warning,
+            ..Self::error(rule, pointer, msg)
+        }
+    }
+
     pub fn message(&self, lang: Lang) -> String {
         self.msg.render(lang)
     }
@@ -95,6 +103,13 @@ impl Report {
         self.diagnostics
             .iter()
             .filter(|d| d.severity == Severity::Error)
+            .count()
+    }
+
+    pub fn warning_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Warning)
             .count()
     }
 
