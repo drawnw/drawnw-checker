@@ -142,6 +142,7 @@ pub enum Msg {
         b_site: String,
     },
     CloudInWireless,
+    CarrierWithoutDevice,
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -329,6 +330,12 @@ impl Msg {
             }
             (CloudInWireless, En) => {
                 write!(s, "both endpoints of a wireless link must be device interfaces")
+            }
+            (CarrierWithoutDevice, Ja) => {
+                write!(s, "carrier の端点の少なくとも片側は機器の IF でなければなりません")
+            }
+            (CarrierWithoutDevice, En) => {
+                write!(s, "at least one endpoint of a carrier link must be a device interface")
             }
         };
         s

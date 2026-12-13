@@ -188,7 +188,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             ctx.emit(rule::L1, format!("{base}/endpoints/1"), Msg::SameEndpoints);
         }
 
-        // L-2 / L-4: endpoint kinds per type. The same cloud on both sides is already
+        // L-2 / L-4 / L-5: endpoint kinds per type. The same cloud on both sides is already
         // L-1; report it once.
         let clouds_at: Vec<usize> = if eps[0] == eps[1] {
             Vec::new()
@@ -216,7 +216,15 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                     );
                 }
             }
-            LinkType::Carrier => {}
+            LinkType::Carrier => {
+                if clouds_at.len() == eps.len() {
+                    ctx.emit(
+                        rule::L5,
+                        format!("{base}/endpoints"),
+                        Msg::CarrierWithoutDevice,
+                    );
+                }
+            }
         }
 
         // L-3 (skipped when a device is unknown (R-4) or its site is unknown (R-1))
