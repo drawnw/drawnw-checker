@@ -37,6 +37,8 @@ pub struct Device {
 #[derive(Debug, Deserialize)]
 pub struct Interface {
     pub name: String,
+    pub ipv4: Option<String>,
+    pub ipv6: Option<String>,
     #[serde(default)]
     pub segments: Vec<String>,
 }
@@ -55,6 +57,8 @@ pub struct Circuit {
 pub struct Segment {
     pub id: String,
     pub sites: Vec<String>,
+    pub ipv4: Option<String>,
+    pub ipv6: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

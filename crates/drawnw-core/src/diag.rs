@@ -53,6 +53,8 @@ pub mod rule {
     /// Warning: an endpoint names an interface that its device does not declare,
     /// although the device declares some interfaces (likely a typo or a naming mismatch).
     pub const W1: &str = "W-1";
+    /// Warning: `ipv4` / `ipv6` of an interface or segment is not a valid CIDR of that family.
+    pub const W2: &str = "W-2";
 }
 
 #[derive(Clone, Debug)]

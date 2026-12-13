@@ -3,6 +3,7 @@
 //! Pipeline: YAML (with positions) → JSON Schema → typed model → semantic rules (`docs/spec.md`).
 //! The crate performs no I/O, so the same code runs natively, on WASI and in the browser.
 
+mod cidr;
 pub mod diag;
 pub mod i18n;
 mod model;

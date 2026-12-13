@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use crate::cidr::Cidr;
 use crate::diag::{rule, Diagnostic};
 use crate::i18n::{Kind, Msg};
 use crate::model::{Doc, Endpoint, LinkType};
@@ -80,8 +81,21 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         doc.segments.iter().map(|s| s.id.as_str()),
     );
 
-    // ---- segments: R-2 ----
+    // ---- segments: R-2, W-2 ----
     for (si, seg) in doc.segments.iter().enumerate() {
+        for (fi, field, value) in [(0, "ipv4", &seg.ipv4), (1, "ipv6", &seg.ipv6)] {
+            let Some(value) = value else { continue };
+            if Cidr::parse(value, fi == 1).is_none() {
+                ctx.warn(
+                    rule::W2,
+                    format!("/segments/{si}/{field}"),
+                    Msg::InvalidCidr {
+                        field,
+                        value: value.clone(),
+                    },
+                );
+            }
+        }
         for (j, site) in seg.sites.iter().enumerate() {
             if !sites.contains_key(site.as_str()) {
                 ctx.emit(
@@ -96,7 +110,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         }
     }
 
-    // ---- devices: R-1, U-2, R-3, R-7 ----
+    // ---- devices: R-1, U-2, R-3, R-7, W-2 ----
     // Interface name → index, per device. Built for U-2 and reused by W-1.
     let mut iface_names: Vec<HashMap<&str, usize>> = Vec::with_capacity(doc.devices.len());
     for (di, dev) in doc.devices.iter().enumerate() {
@@ -125,6 +139,19 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                 );
             } else {
                 names.insert(&iface.name, ii);
+            }
+            for (fi, field, value) in [(0, "ipv4", &iface.ipv4), (1, "ipv6", &iface.ipv6)] {
+                let Some(value) = value else { continue };
+                if Cidr::parse(value, fi == 1).is_none() {
+                    ctx.warn(
+                        rule::W2,
+                        format!("/devices/{di}/interfaces/{ii}/{field}"),
+                        Msg::InvalidCidr {
+                            field,
+                            value: value.clone(),
+                        },
+                    );
+                }
             }
             for (j, seg_id) in iface.segments.iter().enumerate() {
                 let ptr = format!("/devices/{di}/interfaces/{ii}/segments/{j}");

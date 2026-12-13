@@ -168,6 +168,18 @@ pub enum Msg {
         device: String,
         interface: String,
     },
+    InvalidCidr {
+        field: &'static str,
+        value: String,
+    },
+}
+
+fn cidr_example(field: &str) -> &'static str {
+    if field == "ipv6" {
+        "2001:db8::1/64"
+    } else {
+        "192.0.2.1/24"
+    }
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -409,6 +421,16 @@ impl Msg {
             (UndeclaredInterface { device, interface }, En) => write!(
                 s,
                 "interface \"{interface}\" is not declared in the interfaces of device \"{device}\" (possible typo or naming mismatch)"
+            ),
+            (InvalidCidr { field, value }, Ja) => write!(
+                s,
+                "\"{value}\" は {field} の CIDR 形式 (例: {}) として正しくありません",
+                cidr_example(field)
+            ),
+            (InvalidCidr { field, value }, En) => write!(
+                s,
+                "\"{value}\" is not a valid {field} CIDR (e.g. {})",
+                cidr_example(field)
             ),
         };
         s
