@@ -71,5 +71,25 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         doc.segments.iter().map(|s| s.id.as_str()),
     );
 
+    // ---- devices: U-2 ----
+    for (di, dev) in doc.devices.iter().enumerate() {
+        let mut names: HashMap<&str, usize> = HashMap::new();
+        for (ii, iface) in dev.interfaces.iter().enumerate() {
+            if let Some(&first_index) = names.get(iface.name.as_str()) {
+                ctx.emit(
+                    rule::U2,
+                    format!("/devices/{di}/interfaces/{ii}/name"),
+                    Msg::DuplicateInterface {
+                        device: dev.id.clone(),
+                        name: iface.name.clone(),
+                        first_index,
+                    },
+                );
+            } else {
+                names.insert(&iface.name, ii);
+            }
+        }
+    }
+
     std::mem::take(&mut ctx.out)
 }

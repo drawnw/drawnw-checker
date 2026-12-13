@@ -1,0 +1,12 @@
+# expect: U-2
+# U-2: IF の name は、同じ機器の中で一意でなければならない
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - id: d
+    site: hq
+    interfaces:
+      - { name: port1 }
+      - { name: port1 }  # U-2: 機器 d の IF port1 が重複

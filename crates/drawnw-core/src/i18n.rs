@@ -119,6 +119,11 @@ pub enum Msg {
         id: String,
         first_index: usize,
     },
+    DuplicateInterface {
+        device: String,
+        name: String,
+        first_index: usize,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -260,6 +265,14 @@ impl Msg {
                 s,
                 "duplicate {k}[].id \"{id}\" (first defined at {k}[{first_index}])",
                 k = kind.key()
+            ),
+            (DuplicateInterface { device, name, first_index }, Ja) => write!(
+                s,
+                "機器 \"{device}\" の IF 名 \"{name}\" が重複しています (interfaces[{first_index}] で定義済み)"
+            ),
+            (DuplicateInterface { device, name, first_index }, En) => write!(
+                s,
+                "duplicate interface name \"{name}\" on device \"{device}\" (first defined at interfaces[{first_index}])"
             ),
         };
         s

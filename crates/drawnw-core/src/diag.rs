@@ -31,6 +31,7 @@ pub mod rule {
     pub const YAML: &str = "YAML";
     pub const SCHEMA: &str = "SCHEMA";
     pub const U1: &str = "U-1";
+    pub const U2: &str = "U-2";
 }
 
 #[derive(Clone, Debug)]
