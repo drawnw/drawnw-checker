@@ -141,6 +141,7 @@ pub enum Msg {
         b_device: String,
         b_site: String,
     },
+    CloudInWireless,
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -323,6 +324,12 @@ impl Msg {
                 s,
                 "both ends of a cable must be at the same site: \"{a_device}\" is at \"{a_site}\", \"{b_device}\" is at \"{b_site}\""
             ),
+            (CloudInWireless, Ja) => {
+                write!(s, "wireless の端点は両側とも機器の IF でなければなりません")
+            }
+            (CloudInWireless, En) => {
+                write!(s, "both endpoints of a wireless link must be device interfaces")
+            }
         };
         s
     }

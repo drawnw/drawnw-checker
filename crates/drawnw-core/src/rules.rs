@@ -188,8 +188,8 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             ctx.emit(rule::L1, format!("{base}/endpoints/1"), Msg::SameEndpoints);
         }
 
-        // L-2: endpoint kinds per type. The same cloud on both sides is already L-1;
-        // report it once.
+        // L-2 / L-4: endpoint kinds per type. The same cloud on both sides is already
+        // L-1; report it once.
         let clouds_at: Vec<usize> = if eps[0] == eps[1] {
             Vec::new()
         } else {
@@ -197,14 +197,26 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                 .filter(|&i| matches!(eps[i], Endpoint::Cloud { .. }))
                 .collect()
         };
-        if ty == LinkType::Cable {
-            for &ei in &clouds_at {
-                ctx.emit(
-                    rule::L2,
-                    format!("{base}/endpoints/{ei}"),
-                    Msg::CloudInCable,
-                );
+        match ty {
+            LinkType::Cable => {
+                for &ei in &clouds_at {
+                    ctx.emit(
+                        rule::L2,
+                        format!("{base}/endpoints/{ei}"),
+                        Msg::CloudInCable,
+                    );
+                }
             }
+            LinkType::Wireless => {
+                for &ei in &clouds_at {
+                    ctx.emit(
+                        rule::L4,
+                        format!("{base}/endpoints/{ei}"),
+                        Msg::CloudInWireless,
+                    );
+                }
+            }
+            LinkType::Carrier => {}
         }
 
         // L-3 (skipped when a device is unknown (R-4) or its site is unknown (R-1))
