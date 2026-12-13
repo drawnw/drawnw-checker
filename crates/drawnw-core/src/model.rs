@@ -51,6 +51,7 @@ pub struct Cloud {
 #[derive(Debug, Deserialize)]
 pub struct Circuit {
     pub id: String,
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

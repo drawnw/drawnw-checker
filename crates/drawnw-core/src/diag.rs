@@ -61,6 +61,8 @@ pub mod rule {
     pub const W4: &str = "W-4";
     /// Warning: an interface address lies outside every addressed segment the interface belongs to.
     pub const W5: &str = "W-5";
+    /// Warning: a link references a decommissioned circuit.
+    pub const W6: &str = "W-6";
 }
 
 #[derive(Clone, Debug)]

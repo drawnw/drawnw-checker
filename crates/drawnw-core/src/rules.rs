@@ -395,13 +395,34 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
-        // F-1 / R-6 / P-2
+        // F-1 / R-6 / P-2 / W-6
         match (ty, &link.circuit) {
             (LinkType::Carrier, None) => {
                 ctx.emit(rule::F1, format!("{base}/type"), Msg::CarrierMissingCircuit)
             }
             (LinkType::Carrier, Some(c)) => {
-                if !circuits.contains_key(c.as_str()) {
+                if let Some(&ci) = circuits.get(c.as_str()) {
+                    if doc.circuits[ci].status.as_deref() == Some("decommissioned") {
+                        ctx.warn(
+                            rule::W6,
+                            format!("{base}/circuit"),
+                            Msg::DecommissionedCircuit { circuit: c.clone() },
+                        );
+                    }
+                    // P-2 (only known circuits; an unknown one is R-6's job)
+                    if let Some(&first_link) = used_circuits.get(c.as_str()) {
+                        ctx.emit(
+                            rule::P2,
+                            format!("{base}/circuit"),
+                            Msg::CircuitReused {
+                                circuit: c.clone(),
+                                first_link,
+                            },
+                        );
+                    } else {
+                        used_circuits.insert(c, li);
+                    }
+                } else {
                     ctx.emit(
                         rule::R6,
                         format!("{base}/circuit"),
@@ -410,18 +431,6 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             id: c.clone(),
                         },
                     );
-                } else if let Some(&first_link) = used_circuits.get(c.as_str()) {
-                    // P-2 (only known circuits; an unknown one is R-6's job)
-                    ctx.emit(
-                        rule::P2,
-                        format!("{base}/circuit"),
-                        Msg::CircuitReused {
-                            circuit: c.clone(),
-                            first_link,
-                        },
-                    );
-                } else {
-                    used_circuits.insert(c, li);
                 }
             }
             (_, Some(_)) => ctx.emit(

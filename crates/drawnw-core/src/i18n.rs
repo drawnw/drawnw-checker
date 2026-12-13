@@ -184,6 +184,9 @@ pub enum Msg {
         /// Preformatted list such as `hq-staff: 10.0.10.0/24`.
         segments: String,
     },
+    DecommissionedCircuit {
+        circuit: String,
+    },
 }
 
 fn cidr_example(field: &str) -> &'static str {
@@ -467,6 +470,14 @@ impl Msg {
             (AddressOutsideSegments { address, segments }, En) => write!(
                 s,
                 "address \"{address}\" is not within any of the interface's segments ({segments})"
+            ),
+            (DecommissionedCircuit { circuit }, Ja) => write!(
+                s,
+                "解約済み (status: decommissioned) の回線 \"{circuit}\" を参照しています (links には現在ある接続を記録します)"
+            ),
+            (DecommissionedCircuit { circuit }, En) => write!(
+                s,
+                "circuit \"{circuit}\" is decommissioned but referenced by a link (links record existing connections)"
             ),
         };
         s
