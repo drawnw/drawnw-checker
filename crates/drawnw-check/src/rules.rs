@@ -5,11 +5,12 @@
 
 use std::collections::HashMap;
 
+use drawnw_syntax::{escape, SpanMap};
+
 use crate::cidr::Cidr;
 use crate::diag::{rule, Diagnostic};
 use crate::i18n::{Kind, Msg};
 use crate::model::{Doc, Endpoint, LinkType};
-use crate::yaml::{escape, SpanMap};
 
 struct Ctx<'a> {
     spans: &'a SpanMap,

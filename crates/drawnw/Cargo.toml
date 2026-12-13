@@ -1,0 +1,11 @@
+[package]
+name = "drawnw"
+description = "Reading and checking drawnw files (entry point re-exporting drawnw-syntax and drawnw-check)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+drawnw-check = { version = "0.1.0", path = "../drawnw-check" }
+drawnw-syntax = { version = "0.1.0", path = "../drawnw-syntax" }

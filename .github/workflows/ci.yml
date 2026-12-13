@@ -39,10 +39,10 @@ jobs:
         with:
           node-version: 22
       # WASI build of the CLI, run under Node's WASI implementation
-      - run: cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+      - run: cargo build -p drawnw-cli --target wasm32-wasip1 --profile wasm-release
       - run: |
           node --no-warnings scripts/run-wasi.mjs target/wasm32-wasip1/wasm-release/drawnw-check.wasm \
-            /w/crates/drawnw-core/tests/fixtures/valid/reference_example.yaml
+            /w/crates/drawnw-check/tests/fixtures/valid/reference_example.yaml
       # Browser / Node bindings
       - run: cargo install wasm-bindgen-cli --version "$(cargo metadata --format-version 1 | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')" --locked
       - run: cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release

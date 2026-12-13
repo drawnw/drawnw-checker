@@ -10,23 +10,18 @@ mod model;
 pub mod render;
 mod rules;
 mod schema;
-mod yaml;
 
 pub use diag::{rule, Diagnostic, Pos, RenderedDiagnostic, Report, Severity, Span};
+pub use drawnw_syntax::strip_bom;
 pub use i18n::{Lang, Msg};
 pub use schema::{schema_json, SCHEMA_YAML};
-
-/// Strips a UTF-8 byte order mark. All positions refer to the text after stripping.
-pub fn strip_bom(src: &str) -> &str {
-    src.strip_prefix('\u{feff}').unwrap_or(src)
-}
 
 /// Checks one drawnw document.
 pub fn check(src: &str) -> Report {
     let src = strip_bom(src);
-    let loaded = match yaml::load(src) {
+    let loaded = match drawnw_syntax::load(src) {
         Ok(l) => l,
-        Err(diagnostics) => return finish(diagnostics),
+        Err(errors) => return finish(errors.into_iter().map(Diagnostic::from).collect()),
     };
 
     let mut diagnostics = Vec::new();

@@ -89,7 +89,7 @@ TypeScript の型定義 (`CheckResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts
 ## WASI
 
 ```console
-$ cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+$ cargo build -p drawnw-cli --target wasm32-wasip1 --profile wasm-release
 $ wasmtime run --dir . target/wasm32-wasip1/wasm-release/drawnw-check.wasm network.yaml
 ```
 
@@ -97,12 +97,14 @@ $ wasmtime run --dir . target/wasm32-wasip1/wasm-release/drawnw-check.wasm netwo
 
 | クレート | 内容 |
 |---|---|
-| `crates/drawnw-core` | 検査本体。I/O を持たない (`check(&str) -> Report`) |
-| `crates/drawnw-cli` | CLI (`drawnw-check`) |
+| `crates/drawnw-syntax` | YAML の読み込み。YAML 1.2 core schema で値を作り、JSON Pointer → 位置の対応表を持つ。I/O を持たない |
+| `crates/drawnw-check` | 検査本体 (スキーマ・整合性チェック・警告・メッセージ)。I/O を持たない (`check(&str) -> Report`) |
+| `crates/drawnw` | 窓口。`drawnw::syntax` と `drawnw::check` として上の 2 つを再公開する。バインディングはここに依存する |
+| `crates/drawnw-cli` | CLI (コマンド名 `drawnw-check`) |
 | `crates/drawnw-wasm` | wasm-bindgen のバインディング |
 
-スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule として `crates/drawnw-core/spec/` に置き、
-`spec/schema/drawnw.schema.yaml` をビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。
+スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule としてリポジトリ直下の `spec/` に置き、
+`spec/schema/drawnw.schema.yaml` を `drawnw-check` のビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。
 
 ## 開発
 
@@ -115,12 +117,12 @@ $ cargo test --workspace
 スキーマを更新するときは submodule を進めてコミットする。
 
 ```console
-$ git -C crates/drawnw-core/spec fetch
-$ git -C crates/drawnw-core/spec checkout <コミット>
-$ git add crates/drawnw-core/spec
+$ git -C spec fetch
+$ git -C spec checkout <コミット>
+$ git add spec
 ```
 
-テスト用のファイルは `crates/drawnw-core/tests/fixtures/` にある。
+テスト用のファイルは `crates/drawnw-check/tests/fixtures/` にある。
 
 - `valid/`: エラーがないこと (警告は出てもよい)
 - `invalid/`: 1 行目の `# expect: R-1, ...` と、報告されたルール ID の一覧が一致すること

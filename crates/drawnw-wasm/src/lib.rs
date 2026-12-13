@@ -7,7 +7,7 @@
 //! console.log(checkText(yamlText, "net.yaml", "en"));
 //! ```
 
-use drawnw_core::{render, Lang, RenderedDiagnostic};
+use drawnw::check::{render, Lang, RenderedDiagnostic};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -49,7 +49,7 @@ fn to_js<T: Serialize>(value: &T) -> Result<JsValue, JsError> {
 /// Checks a drawnw document. `lang` is a language tag ("ja", "en", "ja-JP", …; default "en").
 #[wasm_bindgen(unchecked_return_type = "CheckResult")]
 pub fn check(src: &str, lang: Option<String>) -> Result<JsValue, JsError> {
-    let report = drawnw_core::check(src);
+    let report = drawnw::check::check(src);
     to_js(&CheckResult {
         ok: report.is_ok(),
         error_count: report.error_count(),
@@ -61,7 +61,7 @@ pub fn check(src: &str, lang: Option<String>) -> Result<JsValue, JsError> {
 /// Same as `check`, but returns the human-readable text produced by the CLI (no colors).
 #[wasm_bindgen(js_name = checkText)]
 pub fn check_text(src: &str, file_name: Option<String>, lang: Option<String>) -> String {
-    let report = drawnw_core::check(src);
+    let report = drawnw::check::check(src);
     render::report(
         &report,
         src,
@@ -74,7 +74,7 @@ pub fn check_text(src: &str, file_name: Option<String>, lang: Option<String>) ->
 /// The embedded drawnw JSON Schema as a plain object.
 #[wasm_bindgen]
 pub fn schema() -> Result<JsValue, JsError> {
-    to_js(drawnw_core::schema_json())
+    to_js(drawnw::check::schema_json())
 }
 
 /// Version of this checker.

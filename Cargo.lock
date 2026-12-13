@@ -191,33 +191,50 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
-name = "drawnw-check"
+name = "drawnw"
 version = "0.1.0"
 dependencies = [
- "anstream",
- "clap",
- "drawnw-core",
- "serde",
- "serde_json",
- "sys-locale",
+ "drawnw-check",
+ "drawnw-syntax",
 ]
 
 [[package]]
-name = "drawnw-core"
+name = "drawnw-check"
 version = "0.1.0"
 dependencies = [
+ "drawnw-syntax",
  "jsonschema",
- "saphyr-parser",
  "serde",
  "serde_json",
  "unicode-width",
 ]
 
 [[package]]
+name = "drawnw-cli"
+version = "0.1.0"
+dependencies = [
+ "anstream",
+ "clap",
+ "drawnw",
+ "serde",
+ "serde_json",
+ "sys-locale",
+]
+
+[[package]]
+name = "drawnw-syntax"
+version = "0.1.0"
+dependencies = [
+ "saphyr-parser",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "drawnw-wasm"
 version = "0.1.0"
 dependencies = [
- "drawnw-core",
+ "drawnw",
  "serde",
  "serde-wasm-bindgen",
  "wasm-bindgen",
