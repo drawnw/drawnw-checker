@@ -1,0 +1,35 @@
+# 宣言されていない IF 名・null の任意項目・wireless での IF 共用・L2 延伸セグメント
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+  - { id: br, name: Branch }
+devices:
+  - id: a
+    site: hq
+    interfaces:
+      - { name: p1, segments: [stretched] }
+  - id: b
+    site: br
+    interfaces:
+      - { name: p1, segments: [stretched] }
+clouds:
+  - { id: vpn, name: VPN, kind: vpn }
+circuits:
+  - { id: c1, provider: X, service: IP-VPN, status: decommissioned }
+links:
+  - type: wireless
+    endpoints: [{ device: a, interface: radio0 }, { device: b, interface: radio0 }]
+    circuit: ~
+    label: null
+  - type: wireless
+    endpoints: [{ device: a, interface: radio0 }, { device: b, interface: radio1 }]
+  - type: carrier
+    endpoints: [{ device: a, interface: wan }, { cloud: vpn }]
+    circuit: c1
+  - type: cable
+    endpoints: [{ unknown: true }, { device: b, interface: undeclared }]
+    speed: 1G
+    media: UTP Cat6
+segments:
+  - { id: stretched, sites: [hq, br], vlan: 4094 }

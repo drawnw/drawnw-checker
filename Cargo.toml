@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/drawnw-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# Required by jsonschema and saphyr-parser.
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"

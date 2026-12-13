@@ -1,0 +1,5 @@
+# expect: YAML
+# YAML: 構文エラーを位置付きで報告する
+drawnw: "0.1"
+network: { name: test }
+sites: [ { id: hq, name: HQ }  # YAML: フローシーケンスの ] が閉じていない

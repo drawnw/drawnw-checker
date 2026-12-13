@@ -1,0 +1,6 @@
+# expect: SCHEMA, SCHEMA
+# スキーマ: 必須項目がないことを報告する
+# SCHEMA: トップレベルの network がない
+drawnw: "0.1"
+sites:
+  - { id: hq }  # SCHEMA: サイトの name がない

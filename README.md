@@ -1,1 +1,40 @@
-# netdsl-checker
+# drawnw-checker
+
+[drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
+`docs/spec.md` の制約による整合性チェックで検査するツール。
+
+## 検査の流れ
+
+1. **YAML** — 位置情報付きで読む。YAML 1.2 core schema で解釈する (`yes` は文字列、`0.1` は数値)。
+   重複キー・複数文書・未対応のタグ・キーに付けたアンカーやエイリアス・展開すると大きくなりすぎるエイリアスはエラー (ルール ID `YAML`)
+2. **スキーマ** — JSON Schema 2020-12 で検証する (ルール ID `SCHEMA`)。違反があればここで終了する
+
+## 構成
+
+| クレート | 内容 |
+|---|---|
+| `crates/drawnw-core` | 検査本体。I/O を持たない (`check(&str) -> Report`) |
+
+スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule として `crates/drawnw-core/spec/` に置き、
+`spec/schema/drawnw.schema.yaml` をビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。
+
+## 開発
+
+```console
+$ git clone --recurse-submodules <このリポジトリ>
+$ cargo test --workspace
+```
+
+既に clone 済みなら `git submodule update --init` で取得する。
+スキーマを更新するときは submodule を進めてコミットする。
+
+```console
+$ git -C crates/drawnw-core/spec fetch
+$ git -C crates/drawnw-core/spec checkout <コミット>
+$ git add crates/drawnw-core/spec
+```
+
+テスト用のファイルは `crates/drawnw-core/tests/fixtures/` にある。
+
+- `valid/`: 違反がないこと
+- `invalid/`: 1 行目の `# expect: R-1, ...` と、報告されたルール ID の一覧が一致すること

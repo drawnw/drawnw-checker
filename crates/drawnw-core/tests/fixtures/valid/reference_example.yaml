@@ -1,0 +1,120 @@
+# 仕様 (drawnw/spec の docs/reference.md) の例がそのまま通ること
+drawnw: "0.1"
+network:
+  name: サンプル社ネットワーク
+
+sites:
+  - id: hq
+    name: 本社
+  - id: br01
+    name: 大阪支社
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    interfaces:
+      - name: wan1
+        ipv4: 203.0.113.10/30
+      - name: lan1
+        ipv4: 10.0.10.1/24
+        segments: [hq-staff]
+  - id: hq-core01
+    site: hq
+    role: l3switch
+    interfaces:
+      - name: port1
+        segments: [hq-staff]
+      - name: port47
+        lag: lag1
+        segments: [hq-staff, hq-guest]
+      - name: port48
+        lag: lag1
+        segments: [hq-staff, hq-guest]
+      - name: vlan10
+        ipv4: 10.0.10.2/24
+        mgmt: true
+        segments: [hq-staff]
+  - id: hq-floor01
+    site: hq
+    role: l2switch
+    interfaces:
+      - name: port1
+        lag: lag1
+        segments: [hq-staff, hq-guest]
+      - name: port2
+        lag: lag1
+        segments: [hq-staff, hq-guest]
+  - id: br-rt01
+    site: br01
+    role: router
+    interfaces:
+      - name: wan1
+        ipv4: 198.51.100.20/30
+
+clouds:
+  - id: internet
+    name: インターネット
+    kind: internet
+
+circuits:
+  - id: hq-inet
+    provider: サンプル通信
+    service: インターネット接続
+    circuit_id: "0123-4567"
+    bandwidth: 1G
+    status: active
+  - id: br-inet
+    provider: サンプル通信
+    service: インターネット接続
+    bandwidth: 1G
+    status: active
+
+links:
+  - type: carrier
+    endpoints:
+      - { device: hq-rt01, interface: wan1 }
+      - { cloud: internet }
+    circuit: hq-inet
+  - type: carrier
+    endpoints:
+      - { device: br-rt01, interface: wan1 }
+      - { cloud: internet }
+    circuit: br-inet
+  - type: cable
+    endpoints:
+      - { device: hq-rt01, interface: lan1 }
+      - { device: hq-core01, interface: port1 }
+    label: HQ-0001
+    speed: 1G
+    media: UTP Cat6
+  - type: cable
+    endpoints:
+      - { device: hq-core01, interface: port47 }
+      - { device: hq-floor01, interface: port1 }
+    speed: 10G
+    media: SMF LR
+  - type: cable
+    endpoints:
+      - { device: hq-core01, interface: port48 }
+      - { device: hq-floor01, interface: port2 }
+    speed: 10G
+    media: SMF LR
+  - type: cable
+    endpoints:
+      - { device: hq-floor01, interface: port24 }
+      - { unknown: true }
+    speed: 1G
+    description: リンクアップ確認済み。接続先は調査中
+
+segments:
+  - id: hq-staff
+    sites: [hq]
+    name: 社員用
+    vlan: 10
+    ipv4: 10.0.10.0/24
+  - id: hq-guest
+    sites: [hq]
+    name: 来客用
+    vlan: 20
+    ipv4: 10.0.20.0/24

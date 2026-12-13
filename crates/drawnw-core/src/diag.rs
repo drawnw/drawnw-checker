@@ -1,0 +1,104 @@
+//! Diagnostics produced by the checker.
+
+use serde::Serialize;
+
+use crate::i18n::{Lang, Msg};
+
+/// A position in the source text. Both fields are 1-based; `column` counts Unicode scalar values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Pos {
+    pub line: usize,
+    pub column: usize,
+}
+
+/// A range in the source text (`end` is exclusive).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Span {
+    pub start: Pos,
+    pub end: Pos,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+/// Rule identifiers. Semantic rules use the IDs from `docs/spec.md`;
+/// `YAML` and `SCHEMA` cover the two stages that precede them.
+pub mod rule {
+    pub const YAML: &str = "YAML";
+    pub const SCHEMA: &str = "SCHEMA";
+}
+
+#[derive(Clone, Debug)]
+pub struct Diagnostic {
+    pub rule: &'static str,
+    pub severity: Severity,
+    /// JSON Pointer (RFC 6901) to the offending value, e.g. `/links/2/endpoints/0`.
+    pub pointer: String,
+    pub span: Option<Span>,
+    pub msg: Msg,
+}
+
+impl Diagnostic {
+    pub fn error(rule: &'static str, pointer: impl Into<String>, msg: Msg) -> Self {
+        Self {
+            rule,
+            severity: Severity::Error,
+            pointer: pointer.into(),
+            span: None,
+            msg,
+        }
+    }
+
+    pub fn message(&self, lang: Lang) -> String {
+        self.msg.render(lang)
+    }
+}
+
+/// Result of checking one document.
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl Report {
+    pub fn is_ok(&self) -> bool {
+        !self
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error)
+    }
+
+    pub fn error_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .count()
+    }
+
+    /// Language-resolved, serializable form (used by `--format json` and the wasm API).
+    pub fn to_rendered(&self, lang: Lang) -> Vec<RenderedDiagnostic> {
+        self.diagnostics
+            .iter()
+            .map(|d| RenderedDiagnostic {
+                rule: d.rule,
+                severity: d.severity,
+                pointer: d.pointer.clone(),
+                span: d.span,
+                message: d.message(lang),
+            })
+            .collect()
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct RenderedDiagnostic {
+    pub rule: &'static str,
+    pub severity: Severity,
+    pub pointer: String,
+    pub span: Option<Span>,
+    pub message: String,
+}
