@@ -1,13 +1,14 @@
 //! Fixture-driven tests.
 //!
-//! - `fixtures/valid/*.yaml` must produce no diagnostics.
+//! - `fixtures/valid/*.yaml` must produce no errors. Warnings (`W-*`) are notices and are allowed.
 //! - `fixtures/invalid/*.yaml` start with `# expect: RULE, RULE, ...`; the sorted list of
-//!   reported rule IDs must match exactly.
+//!   reported rule IDs (errors and warnings) must match exactly.
+//! - `fixtures/warning/*.yaml` use the same `# expect:` header and must produce warnings only.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use drawnw_core::{check, render, Lang};
+use drawnw_core::{check, render, Lang, Severity};
 
 fn yaml_files(dir: &str) -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -40,8 +41,8 @@ fn valid_fixtures_pass() {
         let src = fs::read_to_string(&path).unwrap();
         let report = check(&src);
         assert!(
-            report.diagnostics.is_empty(),
-            "{} should be valid:\n{}",
+            report.is_ok(),
+            "{} should have no errors:\n{}",
             path.display(),
             dump(&path, &src)
         );
@@ -50,7 +51,28 @@ fn valid_fixtures_pass() {
 
 #[test]
 fn invalid_fixtures_report_expected_rules() {
-    for path in yaml_files("invalid") {
+    assert_expected_rules("invalid");
+}
+
+#[test]
+fn warning_fixtures_report_expected_warnings_only() {
+    assert_expected_rules("warning");
+    for path in yaml_files("warning") {
+        let report = check(&fs::read_to_string(&path).unwrap());
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .all(|d| d.severity == Severity::Warning),
+            "{}: warning fixtures must not produce errors",
+            path.display()
+        );
+    }
+}
+
+/// Every fixture in `dir` reports exactly the rules listed in its `# expect:` header.
+fn assert_expected_rules(dir: &str) {
+    for path in yaml_files(dir) {
         let src = fs::read_to_string(&path).unwrap();
         let header = src.lines().next().unwrap_or_default();
         let expected = header
@@ -85,7 +107,10 @@ fn invalid_fixtures_report_expected_rules() {
 
 #[test]
 fn file_name_prefix_matches_first_expected_rule() {
-    for path in yaml_files("invalid") {
+    for path in yaml_files("invalid")
+        .into_iter()
+        .chain(yaml_files("warning"))
+    {
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
         let prefix = name.split('_').next().unwrap();
         let src = fs::read_to_string(&path).unwrap();

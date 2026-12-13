@@ -50,6 +50,9 @@ pub mod rule {
     pub const F2: &str = "F-2";
     pub const P1: &str = "P-1";
     pub const P2: &str = "P-2";
+    /// Warning: an endpoint names an interface that its device does not declare,
+    /// although the device declares some interfaces (likely a typo or a naming mismatch).
+    pub const W1: &str = "W-1";
 }
 
 #[derive(Clone, Debug)]

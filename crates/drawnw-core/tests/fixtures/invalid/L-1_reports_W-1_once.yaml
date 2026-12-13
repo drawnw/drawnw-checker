@@ -1,0 +1,12 @@
+# expect: L-1, W-1
+# 両端が同じ端点 (L-1) で、その IF が宣言にない名前のときは、W-1 を 1 件だけ報告する
+# 同じ端点を 2 回書いても、宣言にない IF 名は 1 つなので、同じ警告を 2 件出さないため
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - { id: sw, site: hq, interfaces: [{ name: ge0 }] }
+links:
+  - type: cable
+    endpoints: [{ device: sw, interface: ge9 }, { device: sw, interface: ge9 }]  # L-1: 両端が同じ / W-1: ge9 は宣言にない (1 件だけ)

@@ -22,11 +22,20 @@ fn run(args: &[&std::ffi::OsStr]) -> (i32, String, String) {
 
 #[test]
 fn exit_code_0_for_valid_files() {
-    let f = fixture("valid/reference_example.yaml");
+    let f = fixture("valid/minimal.yaml");
     let (code, stdout, stderr) = run(&["--lang".as_ref(), "en".as_ref(), f.as_os_str()]);
     assert_eq!(code, 0);
     assert!(stdout.is_empty());
     assert!(stderr.contains("no problems found"));
+}
+
+#[test]
+fn warnings_are_shown_but_exit_code_stays_0() {
+    let f = fixture("warning/W-1_undeclared_interface.yaml");
+    let (code, stdout, stderr) = run(&["--lang".as_ref(), "en".as_ref(), f.as_os_str()]);
+    assert_eq!(code, 0);
+    assert!(stdout.contains("warning[W-1]"));
+    assert!(stderr.contains("0 error(s), 1 warning(s)"));
 }
 
 #[test]

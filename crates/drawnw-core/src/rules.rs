@@ -1,4 +1,4 @@
-//! Semantic constraints from `docs/spec.md`.
+//! Semantic constraints from `docs/spec.md`, plus the checker's own warnings (`W-*`).
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
 //! element (R-7, L-3, P-1, P-2) skip silently so one mistake does not cascade.
@@ -18,6 +18,12 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     fn emit(&mut self, rule: &'static str, pointer: String, msg: Msg) {
         let mut d = Diagnostic::error(rule, pointer, msg);
+        d.span = self.spans.value(&d.pointer);
+        self.out.push(d);
+    }
+
+    fn warn(&mut self, rule: &'static str, pointer: String, msg: Msg) {
+        let mut d = Diagnostic::warning(rule, pointer, msg);
         d.span = self.spans.value(&d.pointer);
         self.out.push(d);
     }
@@ -91,6 +97,8 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     }
 
     // ---- devices: R-1, U-2, R-3, R-7 ----
+    // Interface name → index, per device. Built for U-2 and reused by W-1.
+    let mut iface_names: Vec<HashMap<&str, usize>> = Vec::with_capacity(doc.devices.len());
     for (di, dev) in doc.devices.iter().enumerate() {
         let site_known = sites.contains_key(dev.site.as_str());
         if !site_known {
@@ -143,6 +151,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                 }
             }
         }
+        iface_names.push(names);
     }
 
     // ---- links ----
@@ -164,11 +173,11 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             &eps[..]
         };
 
-        // R-4 / R-5
+        // R-4 / R-5 / W-1
         for (ei, ep) in distinct.iter().enumerate() {
             match ep {
-                Endpoint::Device { device, .. } if !devices.contains_key(device.as_str()) => ctx
-                    .emit(
+                Endpoint::Device { device, interface } => match devices.get(device.as_str()) {
+                    None => ctx.emit(
                         rule::R4,
                         format!("{base}/endpoints/{ei}/device"),
                         Msg::UnknownRef {
@@ -176,6 +185,22 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             id: device.clone(),
                         },
                     ),
+                    // W-1: the spec allows undeclared interface names, but when a device
+                    // declares its interfaces, a name outside that list is most likely a typo.
+                    Some(&di) => {
+                        let declared = &iface_names[di];
+                        if !declared.is_empty() && !declared.contains_key(interface.as_str()) {
+                            ctx.warn(
+                                rule::W1,
+                                format!("{base}/endpoints/{ei}/interface"),
+                                Msg::UndeclaredInterface {
+                                    device: device.clone(),
+                                    interface: interface.clone(),
+                                },
+                            );
+                        }
+                    }
+                },
                 Endpoint::Cloud { cloud } if !clouds.contains_key(cloud.as_str()) => ctx.emit(
                     rule::R5,
                     format!("{base}/endpoints/{ei}/cloud"),

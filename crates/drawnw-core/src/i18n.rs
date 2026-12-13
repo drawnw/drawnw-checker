@@ -164,6 +164,10 @@ pub enum Msg {
         circuit: String,
         first_link: usize,
     },
+    UndeclaredInterface {
+        device: String,
+        interface: String,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -397,6 +401,14 @@ impl Msg {
             (CircuitReused { circuit, first_link }, En) => write!(
                 s,
                 "circuit \"{circuit}\" is already used by links[{first_link}] (one circuit per link)"
+            ),
+            (UndeclaredInterface { device, interface }, Ja) => write!(
+                s,
+                "IF \"{interface}\" は機器 \"{device}\" の interfaces に宣言されていません (表記の揺れや書き間違いではありませんか)"
+            ),
+            (UndeclaredInterface { device, interface }, En) => write!(
+                s,
+                "interface \"{interface}\" is not declared in the interfaces of device \"{device}\" (possible typo or naming mismatch)"
             ),
         };
         s

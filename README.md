@@ -47,6 +47,12 @@ error[R-1]: "osaka" は sites[].id に存在しません
 - P-1 は同じ link 内の重複を数えない (L-1 で報告済み)。IF 名は完全一致で比較する
 - P-2 / R-6 は `carrier` の link のみ対象 (他の type の `circuit` は F-1 で報告済み)
 
+警告 (spec.md にはない、チェッカー独自のもの):
+
+| ID | 内容 |
+|---|---|
+| W-1 | `interfaces` を宣言している機器で、link 端点の `interface` が宣言にない名前 (表記の揺れ・書き間違いの可能性)。仕様では宣言は不要なので、`interfaces` を書いていない機器は対象外 |
+
 ## ブラウザ / Node.js から使う
 
 ```console
@@ -103,5 +109,6 @@ $ git add crates/drawnw-core/spec
 
 テスト用のファイルは `crates/drawnw-core/tests/fixtures/` にある。
 
-- `valid/`: 違反がないこと
+- `valid/`: エラーがないこと (警告は出てもよい)
 - `invalid/`: 1 行目の `# expect: R-1, ...` と、報告されたルール ID の一覧が一致すること
+- `warning/`: `invalid/` と同じ形式で、報告されるのが警告だけであること
