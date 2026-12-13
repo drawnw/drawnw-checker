@@ -57,6 +57,8 @@ pub mod rule {
     pub const W2: &str = "W-2";
     /// Warning: an interface lists an IPv6 link-local address (reference.md: do not record it).
     pub const W3: &str = "W-3";
+    /// Warning: a segment address has host bits set (it should be the network address).
+    pub const W4: &str = "W-4";
 }
 
 #[derive(Clone, Debug)]

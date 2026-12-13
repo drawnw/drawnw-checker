@@ -1,5 +1,6 @@
 //! Minimal CIDR parsing for the address warnings (W-2〜W-5). No external crates.
 
+use std::fmt;
 use std::net::IpAddr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,16 @@ impl Cidr {
         (prefix <= width(addr)).then_some(Cidr { addr, prefix })
     }
 
+    /// The network this address belongs to (host bits cleared).
+    pub fn network(self) -> Cidr {
+        let w = width(self.addr);
+        let bits = to_bits(self.addr) & mask(w, self.prefix);
+        Cidr {
+            addr: from_bits(self.addr, bits),
+            prefix: self.prefix,
+        }
+    }
+
     /// fe80::/10
     pub fn is_ipv6_link_local(self) -> bool {
         matches!(self.addr, IpAddr::V6(a) if a.is_unicast_link_local())
@@ -46,11 +57,45 @@ impl Cidr {
     }
 }
 
+impl fmt::Display for Cidr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.addr, self.prefix)
+    }
+}
+
 fn width(ip: IpAddr) -> u8 {
     if ip.is_ipv6() {
         128
     } else {
         32
+    }
+}
+
+fn to_bits(ip: IpAddr) -> u128 {
+    match ip {
+        IpAddr::V4(a) => u32::from(a).into(),
+        IpAddr::V6(a) => u128::from(a),
+    }
+}
+
+fn from_bits(like: IpAddr, bits: u128) -> IpAddr {
+    match like {
+        IpAddr::V4(_) => IpAddr::V4((bits as u32).into()),
+        IpAddr::V6(_) => IpAddr::V6(bits.into()),
+    }
+}
+
+/// Mask with the top `prefix` bits of a `width`-bit address set.
+fn mask(width: u8, prefix: u8) -> u128 {
+    let all = if width == 128 {
+        u128::MAX
+    } else {
+        (1u128 << width) - 1
+    };
+    if prefix == 0 {
+        0
+    } else {
+        all & !((1u128 << (width - prefix)) - 1)
     }
 }
 
@@ -78,6 +123,18 @@ mod tests {
         }
         assert!(Cidr::parse("10.0.0.1/24", true).is_none());
         assert!(Cidr::parse("2001:db8::1/129", true).is_none());
+    }
+
+    #[test]
+    fn network() {
+        let c = Cidr::parse("10.0.10.1/24", false).unwrap();
+        assert_eq!(c.network().to_string(), "10.0.10.0/24");
+        let v6 = Cidr::parse("2001:db8:1::5/48", true).unwrap();
+        assert_eq!(v6.network().to_string(), "2001:db8:1::/48");
+        assert_eq!(
+            Cidr::parse("10.0.0.7/32", false).unwrap().network().prefix,
+            32
+        );
     }
 
     #[test]

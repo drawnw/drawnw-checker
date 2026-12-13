@@ -175,6 +175,10 @@ pub enum Msg {
     Ipv6LinkLocal {
         value: String,
     },
+    SegmentHostBits {
+        value: String,
+        network: String,
+    },
 }
 
 fn cidr_example(field: &str) -> &'static str {
@@ -442,6 +446,14 @@ impl Msg {
             (Ipv6LinkLocal { value }, En) => write!(
                 s,
                 "\"{value}\" is a link-local address (fe80::/10); automatically assigned link-local addresses are not recorded"
+            ),
+            (SegmentHostBits { value, network }, Ja) => write!(
+                s,
+                "セグメントのアドレス \"{value}\" にホスト部があります (ネットワークアドレス \"{network}\" の誤りではありませんか)"
+            ),
+            (SegmentHostBits { value, network }, En) => write!(
+                s,
+                "segment address \"{value}\" has host bits set (did you mean the network address \"{network}\"?)"
             ),
         };
         s

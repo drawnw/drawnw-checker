@@ -81,19 +81,33 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         doc.segments.iter().map(|s| s.id.as_str()),
     );
 
-    // ---- segments: R-2, W-2 ----
+    // ---- segments: R-2, W-2, W-4 ----
     for (si, seg) in doc.segments.iter().enumerate() {
         for (fi, field, value) in [(0, "ipv4", &seg.ipv4), (1, "ipv6", &seg.ipv6)] {
             let Some(value) = value else { continue };
-            if Cidr::parse(value, fi == 1).is_none() {
-                ctx.warn(
+            let ptr = format!("/segments/{si}/{field}");
+            match Cidr::parse(value, fi == 1) {
+                None => ctx.warn(
                     rule::W2,
-                    format!("/segments/{si}/{field}"),
+                    ptr,
                     Msg::InvalidCidr {
                         field,
                         value: value.clone(),
                     },
-                );
+                ),
+                Some(c) => {
+                    let net = c.network();
+                    if net != c {
+                        ctx.warn(
+                            rule::W4,
+                            ptr,
+                            Msg::SegmentHostBits {
+                                value: value.clone(),
+                                network: net.to_string(),
+                            },
+                        );
+                    }
+                }
             }
         }
         for (j, site) in seg.sites.iter().enumerate() {
