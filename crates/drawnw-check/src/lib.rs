@@ -12,7 +12,7 @@ mod rules;
 mod schema;
 
 pub use diag::{rule, Diagnostic, Pos, RenderedDiagnostic, Report, Severity, Span};
-pub use drawnw_syntax::strip_bom;
+pub use drawnw_syntax::{strip_bom, SyntaxError};
 pub use i18n::{Lang, Msg};
 pub use schema::{schema_json, SCHEMA_YAML};
 
@@ -21,7 +21,7 @@ pub fn check(src: &str) -> Report {
     let src = strip_bom(src);
     let loaded = match drawnw_syntax::load(src) {
         Ok(l) => l,
-        Err(errors) => return finish(errors.into_iter().map(Diagnostic::from).collect()),
+        Err(errors) => return syntax_report(errors),
     };
 
     let mut diagnostics = Vec::new();
@@ -43,6 +43,11 @@ pub fn check(src: &str) -> Report {
             },
         )]),
     }
+}
+
+/// Reports YAML reading errors (from [`drawnw_syntax::parse`] or `load`) the same way [`check`] does.
+pub fn syntax_report(errors: Vec<SyntaxError>) -> Report {
+    finish(errors.into_iter().map(Diagnostic::from).collect())
 }
 
 fn finish(mut diagnostics: Vec<Diagnostic>) -> Report {

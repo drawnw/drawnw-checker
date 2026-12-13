@@ -99,24 +99,44 @@ fn err_at(span: YSpan, ptr: &str, kind: K) -> SyntaxError {
 
 /// Loads a single-document YAML string.
 pub fn load(src: &str) -> Result<Loaded, Vec<SyntaxError>> {
+    load_with_scalars(src).map(|(loaded, _)| loaded)
+}
+
+/// Like [`load`], but also returns where every scalar (keys included) is written.
+pub(crate) fn load_with_scalars(src: &str) -> Result<(Loaded, Vec<ScalarRange>), Vec<SyntaxError>> {
     let mut b = Builder {
         parser: Parser::new_from_str(src),
         anchors: HashMap::new(),
         alias_nodes: 0,
         spans: SpanMap::default(),
+        scalars: Vec::new(),
         errors: Vec::new(),
     };
     match b.document() {
-        Ok(value) if b.errors.is_empty() => Ok(Loaded {
-            value,
-            spans: b.spans,
-        }),
+        Ok(value) if b.errors.is_empty() => Ok((
+            Loaded {
+                value,
+                spans: b.spans,
+            },
+            b.scalars,
+        )),
         Ok(_) => Err(b.errors),
         Err(fatal) => {
             b.errors.push(*fatal);
             Err(b.errors)
         }
     }
+}
+
+/// Where a scalar is written, as character indices into the source, as reported by the parser.
+///
+/// For quoted scalars the parser's end may extend past the closing quote (over trailing
+/// whitespace and comments), so only `start` is reliable for them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ScalarRange {
+    pub start: usize,
+    pub end: usize,
+    pub style: ScalarStyle,
 }
 
 struct Builder<'a> {
@@ -126,6 +146,8 @@ struct Builder<'a> {
     /// Nodes produced by alias expansion so far, capped at [`MAX_ALIAS_NODES`].
     alias_nodes: usize,
     spans: SpanMap,
+    /// Every scalar event seen, keys and discarded nodes included.
+    scalars: Vec<ScalarRange>,
     /// Non-fatal errors; loading continues so that several can be reported at once.
     errors: Vec<SyntaxError>,
 }
@@ -135,7 +157,16 @@ type Fatal = Box<SyntaxError>;
 impl<'a> Builder<'a> {
     fn next(&mut self) -> Result<(Event<'a>, YSpan), Fatal> {
         match self.parser.next_event() {
-            Some(Ok(ev)) => Ok(ev),
+            Some(Ok(ev)) => {
+                if let (Event::Scalar(_, style, ..), span) = &ev {
+                    self.scalars.push(ScalarRange {
+                        start: span.start.index(),
+                        end: span.end.index(),
+                        style: *style,
+                    });
+                }
+                Ok(ev)
+            }
             Some(Err(e)) => Err(Box::new(scan_error(&e))),
             None => Err(Box::new(SyntaxError {
                 kind: K::Syntax {

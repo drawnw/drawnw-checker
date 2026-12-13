@@ -74,7 +74,7 @@ $ wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-rel
 ```
 
 ```js
-import init, { check, checkText, schema } from "./pkg/drawnw_wasm.js";
+import init, { check, checkText, parse, schema } from "./pkg/drawnw_wasm.js";
 await init();
 
 const result = check(yamlText, navigator.language); // { ok, errorCount, warningCount, diagnostics: [...] }
@@ -82,9 +82,22 @@ for (const d of result.diagnostics) {
   console.log(d.rule, d.span?.start.line, d.message);
 }
 console.log(checkText(yamlText, "network.yaml", "ja")); // CLI と同じ表示
+
+// エディタなどに読み込むとき (スキーマは検証しない)
+const parsed = parse(yamlText, "ja"); // { ok, value, hasComments, diagnostics: [...] }
 ```
 
-TypeScript の型定義 (`CheckResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
+| 関数 | 内容 |
+|---|---|
+| `check(src, lang?)` | 検査する。`{ ok, errorCount, warningCount, diagnostics }` |
+| `checkText(src, fileName?, lang?)` | 検査して、CLI と同じ表示の文字列を返す (色なし) |
+| `parse(src, lang?)` | YAML として読み、JSON 値を返す。スキーマは検証しないので、違反を含む内容もそのまま返る。`{ ok, value, hasComments, diagnostics }` (YAML として読めなければ `ok: false`、`value: null`) |
+| `schema()` | 埋め込みのスキーマ (JSON) |
+| `version()` | このパッケージのバージョン |
+
+`parse` の値は `check` と同じ規則 (YAML 1.2 core schema) で読む。`hasComments` は YAML にコメントが 1 つでもあれば `true`。
+
+TypeScript の型定義 (`CheckResult` / `ParseResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
 
 ## WASI
 

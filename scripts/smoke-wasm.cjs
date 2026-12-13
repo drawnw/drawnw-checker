@@ -15,4 +15,20 @@ assert.match(bad.diagnostics[0].message, /sites\[\]\.id に存在しません/);
 
 assert.match(w.checkText("drawnw: 0.1\nnetwork: { name: t }\n", "f.yaml", "en"), /without quotes/);
 assert.ok(w.schema().$defs.Link);
+
+const parsed = w.parse('# note\ndrawnw: "0.1"\nnetwork: { name: t }\nextra: [1, 2]\n', "en");
+assert.deepStrictEqual(parsed, {
+  ok: true,
+  value: { drawnw: "0.1", network: { name: "t" }, extra: [1, 2] },
+  hasComments: true,
+  diagnostics: [],
+});
+assert.strictEqual(w.parse('a: "x # y"\n').hasComments, false);
+
+const broken = w.parse("a: 1\na: 2\n", "ja");
+assert.strictEqual(broken.ok, false);
+assert.strictEqual(broken.value, null);
+assert.strictEqual(broken.hasComments, false);
+assert.strictEqual(broken.diagnostics[0].rule, "YAML");
+assert.strictEqual(broken.diagnostics[0].span.start.line, 2);
 console.log("wasm smoke test passed");
