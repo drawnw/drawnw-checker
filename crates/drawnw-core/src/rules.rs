@@ -1,7 +1,7 @@
 //! Semantic constraints from `docs/spec.md`, plus the checker's own warnings (`W-*`).
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
-//! element (R-7, L-3, P-1, P-2, W-5) skip silently so one mistake does not cascade.
+//! element (R-7, L-3, P-1, P-2, W-5, W-7) skip silently so one mistake does not cascade.
 
 use std::collections::HashMap;
 
@@ -370,16 +370,36 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
-        // L-3 (skipped when a device is unknown (R-4) or its site is unknown (R-1))
+        // L-3 / W-7: cables between two known devices. Skipped when a device is unknown
+        // (R-4) so that one mistake does not cascade.
         if ty == LinkType::Cable {
-            if let (Endpoint::Device { device: a, .. }, Endpoint::Device { device: b, .. }) =
-                (&eps[0], &eps[1])
+            if let (
+                Endpoint::Device {
+                    device: a,
+                    interface: ai,
+                },
+                Endpoint::Device {
+                    device: b,
+                    interface: bi,
+                },
+            ) = (&eps[0], &eps[1])
             {
-                if let (Some(&ai), Some(&bi)) = (devices.get(a.as_str()), devices.get(b.as_str())) {
-                    let (da, db) = (&doc.devices[ai], &doc.devices[bi]);
-                    let sites_known = sites.contains_key(da.site.as_str())
-                        && sites.contains_key(db.site.as_str());
-                    if sites_known && da.site != db.site {
+                if let (Some(&x), Some(&y)) = (devices.get(a.as_str()), devices.get(b.as_str())) {
+                    let (da, db) = (&doc.devices[x], &doc.devices[y]);
+                    if a == b {
+                        // W-7: two ports of one device (the same port is L-1)
+                        if ai != bi {
+                            ctx.warn(
+                                rule::W7,
+                                format!("{base}/endpoints/1/device"),
+                                Msg::CableSameDevice { device: a.clone() },
+                            );
+                        }
+                    } else if da.site != db.site
+                        // L-3 is also skipped when a device's site is unknown (R-1).
+                        && sites.contains_key(da.site.as_str())
+                        && sites.contains_key(db.site.as_str())
+                    {
                         ctx.emit(
                             rule::L3,
                             format!("{base}/endpoints/1/device"),

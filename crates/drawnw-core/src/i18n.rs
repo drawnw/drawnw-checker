@@ -187,6 +187,9 @@ pub enum Msg {
     DecommissionedCircuit {
         circuit: String,
     },
+    CableSameDevice {
+        device: String,
+    },
 }
 
 fn cidr_example(field: &str) -> &'static str {
@@ -478,6 +481,14 @@ impl Msg {
             (DecommissionedCircuit { circuit }, En) => write!(
                 s,
                 "circuit \"{circuit}\" is decommissioned but referenced by a link (links record existing connections)"
+            ),
+            (CableSameDevice { device }, Ja) => write!(
+                s,
+                "cable が同じ機器 \"{device}\" の IF 同士を結んでいます (機器 ID の書き間違いではありませんか)"
+            ),
+            (CableSameDevice { device }, En) => write!(
+                s,
+                "cable connects two interfaces of the same device \"{device}\" (possible typo in a device ID)"
             ),
         };
         s

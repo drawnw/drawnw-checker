@@ -63,6 +63,8 @@ pub mod rule {
     pub const W5: &str = "W-5";
     /// Warning: a link references a decommissioned circuit.
     pub const W6: &str = "W-6";
+    /// Warning: a cable connects two interfaces of the same device.
+    pub const W7: &str = "W-7";
 }
 
 #[derive(Clone, Debug)]
