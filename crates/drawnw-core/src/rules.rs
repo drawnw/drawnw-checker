@@ -1,7 +1,7 @@
 //! Semantic constraints from `docs/spec.md`.
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
-//! element (R-7, L-3) skip silently so one mistake does not cascade.
+//! element (R-7, L-3, P-1) skip silently so one mistake does not cascade.
 
 use std::collections::HashMap;
 
@@ -146,6 +146,9 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     }
 
     // ---- links ----
+    // P-1: (device, interface) → first cable/carrier link using it.
+    let mut used_ports: HashMap<(&str, &str), usize> = HashMap::new();
+
     for (li, link) in doc.links.iter().enumerate() {
         let base = format!("/links/{li}");
         let ty = link.link_type;
@@ -311,6 +314,32 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             link_type: ty.as_str().into(),
                         },
                     );
+                }
+            }
+        }
+
+        // P-1 (wireless is exempt; same-link reuse is L-1's job, unknown devices R-4's)
+        if ty != LinkType::Wireless {
+            for (ei, ep) in distinct.iter().enumerate() {
+                let Endpoint::Device { device, interface } = ep else {
+                    continue;
+                };
+                if !devices.contains_key(device.as_str()) {
+                    continue;
+                }
+                let key = (device.as_str(), interface.as_str());
+                if let Some(&first_link) = used_ports.get(&key) {
+                    ctx.emit(
+                        rule::P1,
+                        format!("{base}/endpoints/{ei}"),
+                        Msg::InterfaceReused {
+                            device: device.clone(),
+                            interface: interface.clone(),
+                            first_link,
+                        },
+                    );
+                } else {
+                    used_ports.insert(key, li);
                 }
             }
         }

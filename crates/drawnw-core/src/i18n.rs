@@ -155,6 +155,11 @@ pub enum Msg {
         field: &'static str,
         link_type: String,
     },
+    InterfaceReused {
+        device: String,
+        interface: String,
+        first_link: usize,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -373,6 +378,14 @@ impl Msg {
             (CableOnlyField { field, link_type }, En) => {
                 write!(s, "{field} is only allowed on cable links, not on {link_type}")
             }
+            (InterfaceReused { device, interface, first_link }, Ja) => write!(
+                s,
+                "機器 \"{device}\" の IF \"{interface}\" は links[{first_link}] ですでに使われています (cable / carrier の端点には 1 回しか使えません)"
+            ),
+            (InterfaceReused { device, interface, first_link }, En) => write!(
+                s,
+                "interface \"{interface}\" of device \"{device}\" is already used by links[{first_link}] (a port can terminate only one cable / carrier link)"
+            ),
         };
         s
     }

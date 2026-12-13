@@ -1,0 +1,24 @@
+# expect: P-1, P-1
+# P-1: 同じ機器の同じ IF を、複数の cable / carrier の端点に使ってはならない
+# cable と carrier の組み合わせ、接続先不明の端点を含む cable 同士の組み合わせで 1 件ずつ報告する
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - { id: a, site: hq }
+  - { id: b, site: hq }
+clouds:
+  - { id: inet, name: Internet }
+circuits:
+  - { id: k, provider: P, service: S }
+links:
+  - type: cable
+    endpoints: [{ device: a, interface: p1 }, { device: b, interface: p1 }]
+  # P-1: a の p1 は 1 本目の cable で使用済み
+  - type: carrier
+    endpoints: [{ device: a, interface: p1 }, { cloud: inet }]
+    circuit: k
+  # P-1: b の p1 は 1 本目の cable で使用済み
+  - type: cable
+    endpoints: [{ device: b, interface: p1 }, { unknown: true }]
