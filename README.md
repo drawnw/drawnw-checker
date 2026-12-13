@@ -1,4 +1,4 @@
-# drawnw-checker
+# drawnw-core
 
 [drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
 `docs/spec.md` の制約による整合性チェックで検査するツール。
