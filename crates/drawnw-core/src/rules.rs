@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::diag::{rule, Diagnostic};
 use crate::i18n::{Kind, Msg};
-use crate::model::Doc;
+use crate::model::{Doc, Endpoint};
 use crate::yaml::SpanMap;
 
 struct Ctx<'a> {
@@ -54,7 +54,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
 
     // ---- U-1 / index ----
     let sites = index_ids(ctx, Kind::Sites, doc.sites.iter().map(|s| s.id.as_str()));
-    index_ids(
+    let devices = index_ids(
         ctx,
         Kind::Devices,
         doc.devices.iter().map(|d| d.id.as_str()),
@@ -124,6 +124,36 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                         Msg::UnknownRef {
                             kind: Kind::Segments,
                             id: seg_id.clone(),
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    // ---- links ----
+    for (li, link) in doc.links.iter().enumerate() {
+        let base = format!("/links/{li}");
+        let eps = &link.endpoints; // exactly 2, guaranteed by the schema
+
+        // Per-endpoint rules look at each distinct endpoint once: two identical endpoints
+        // are one mistake (reported as L-1), not two.
+        let distinct = if eps[0] == eps[1] {
+            &eps[..1]
+        } else {
+            &eps[..]
+        };
+
+        // R-4
+        for (ei, ep) in distinct.iter().enumerate() {
+            if let Endpoint::Device { device, .. } = ep {
+                if !devices.contains_key(device.as_str()) {
+                    ctx.emit(
+                        rule::R4,
+                        format!("{base}/endpoints/{ei}/device"),
+                        Msg::UnknownRef {
+                            kind: Kind::Devices,
+                            id: device.clone(),
                         },
                     );
                 }

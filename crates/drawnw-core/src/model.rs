@@ -16,6 +16,8 @@ pub struct Doc {
     #[serde(default)]
     pub circuits: Vec<Circuit>,
     #[serde(default)]
+    pub links: Vec<Link>,
+    #[serde(default)]
     pub segments: Vec<Segment>,
 }
 
@@ -53,4 +55,17 @@ pub struct Circuit {
 pub struct Segment {
     pub id: String,
     pub sites: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Link {
+    pub endpoints: Vec<Endpoint>,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Endpoint {
+    Device { device: String, interface: String },
+    Cloud { cloud: String },
+    Unknown { unknown: bool },
 }
