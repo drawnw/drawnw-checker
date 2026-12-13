@@ -39,6 +39,15 @@ impl Cidr {
         }
     }
 
+    /// Whether `ip` lies inside this network (same family only).
+    pub fn contains(self, ip: IpAddr) -> bool {
+        if ip.is_ipv6() != self.addr.is_ipv6() {
+            return false;
+        }
+        let m = mask(width(ip), self.prefix);
+        to_bits(ip) & m == to_bits(self.addr) & m
+    }
+
     /// fe80::/10
     pub fn is_ipv6_link_local(self) -> bool {
         matches!(self.addr, IpAddr::V6(a) if a.is_unicast_link_local())
@@ -126,11 +135,15 @@ mod tests {
     }
 
     #[test]
-    fn network() {
+    fn network_and_contains() {
         let c = Cidr::parse("10.0.10.1/24", false).unwrap();
         assert_eq!(c.network().to_string(), "10.0.10.0/24");
+        assert!(c.network().contains("10.0.10.200".parse().unwrap()));
+        assert!(!c.network().contains("10.0.20.1".parse().unwrap()));
         let v6 = Cidr::parse("2001:db8:1::5/48", true).unwrap();
         assert_eq!(v6.network().to_string(), "2001:db8:1::/48");
+        let all = Cidr::parse("0.0.0.0/0", false).unwrap();
+        assert!(all.contains("192.0.2.1".parse().unwrap()));
         assert_eq!(
             Cidr::parse("10.0.0.7/32", false).unwrap().network().prefix,
             32

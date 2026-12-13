@@ -1,7 +1,7 @@
 //! Semantic constraints from `docs/spec.md`, plus the checker's own warnings (`W-*`).
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
-//! element (R-7, L-3, P-1, P-2) skip silently so one mistake does not cascade.
+//! element (R-7, L-3, P-1, P-2, W-5) skip silently so one mistake does not cascade.
 
 use std::collections::HashMap;
 
@@ -82,7 +82,10 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     );
 
     // ---- segments: R-2, W-2, W-4 ----
+    // Network of each segment per family ([ipv4, ipv6]), used by W-5.
+    let mut seg_nets: Vec<[Option<Cidr>; 2]> = Vec::with_capacity(doc.segments.len());
     for (si, seg) in doc.segments.iter().enumerate() {
+        let mut nets = [None, None];
         for (fi, field, value) in [(0, "ipv4", &seg.ipv4), (1, "ipv6", &seg.ipv6)] {
             let Some(value) = value else { continue };
             let ptr = format!("/segments/{si}/{field}");
@@ -107,9 +110,11 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             },
                         );
                     }
+                    nets[fi] = Some(net);
                 }
             }
         }
+        seg_nets.push(nets);
         for (j, site) in seg.sites.iter().enumerate() {
             if !sites.contains_key(site.as_str()) {
                 ctx.emit(
@@ -124,7 +129,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         }
     }
 
-    // ---- devices: R-1, U-2, R-3, R-7, W-2, W-3 ----
+    // ---- devices: R-1, U-2, R-3, R-7, W-2, W-3, W-5 ----
     // Interface name → index, per device. Built for U-2 and reused by W-1.
     let mut iface_names: Vec<HashMap<&str, usize>> = Vec::with_capacity(doc.devices.len());
     for (di, dev) in doc.devices.iter().enumerate() {
@@ -154,6 +159,19 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             } else {
                 names.insert(&iface.name, ii);
             }
+            // The interface's segments for W-5, looked up once for both families and only
+            // when there is an address. None when one is unknown (R-3): the address may
+            // belong to it, so W-5 is skipped.
+            let iface_segs: Option<Vec<(&str, usize)>> =
+                if iface.ipv4.is_some() || iface.ipv6.is_some() {
+                    iface
+                        .segments
+                        .iter()
+                        .map(|id| Some((id.as_str(), *segments.get(id.as_str())?)))
+                        .collect()
+                } else {
+                    None
+                };
             for (fi, field, value) in [(0, "ipv4", &iface.ipv4), (1, "ipv6", &iface.ipv6)] {
                 let Some(value) = value else { continue };
                 let ptr = format!("/devices/{di}/interfaces/{ii}/{field}");
@@ -178,6 +196,29 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                         ptr,
                         Msg::Ipv6LinkLocal {
                             value: value.clone(),
+                        },
+                    );
+                    continue;
+                }
+                // W-5: only segments that record an address of this family take part.
+                let Some(iface_segs) = &iface_segs else {
+                    continue;
+                };
+                let nets: Vec<(&str, Cidr)> = iface_segs
+                    .iter()
+                    .filter_map(|&(id, s)| Some((id, seg_nets[s][fi]?)))
+                    .collect();
+                if !nets.is_empty() && !nets.iter().any(|(_, n)| n.contains(addr.addr)) {
+                    ctx.warn(
+                        rule::W5,
+                        ptr,
+                        Msg::AddressOutsideSegments {
+                            address: value.clone(),
+                            segments: nets
+                                .iter()
+                                .map(|(id, n)| format!("{id}: {n}"))
+                                .collect::<Vec<_>>()
+                                .join(", "),
                         },
                     );
                 }

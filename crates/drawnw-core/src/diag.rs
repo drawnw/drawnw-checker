@@ -59,6 +59,8 @@ pub mod rule {
     pub const W3: &str = "W-3";
     /// Warning: a segment address has host bits set (it should be the network address).
     pub const W4: &str = "W-4";
+    /// Warning: an interface address lies outside every addressed segment the interface belongs to.
+    pub const W5: &str = "W-5";
 }
 
 #[derive(Clone, Debug)]

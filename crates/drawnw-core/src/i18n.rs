@@ -179,6 +179,11 @@ pub enum Msg {
         value: String,
         network: String,
     },
+    AddressOutsideSegments {
+        address: String,
+        /// Preformatted list such as `hq-staff: 10.0.10.0/24`.
+        segments: String,
+    },
 }
 
 fn cidr_example(field: &str) -> &'static str {
@@ -454,6 +459,14 @@ impl Msg {
             (SegmentHostBits { value, network }, En) => write!(
                 s,
                 "segment address \"{value}\" has host bits set (did you mean the network address \"{network}\"?)"
+            ),
+            (AddressOutsideSegments { address, segments }, Ja) => write!(
+                s,
+                "アドレス \"{address}\" は、所属セグメントのアドレス範囲 ({segments}) のどれにも含まれません"
+            ),
+            (AddressOutsideSegments { address, segments }, En) => write!(
+                s,
+                "address \"{address}\" is not within any of the interface's segments ({segments})"
             ),
         };
         s
