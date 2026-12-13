@@ -2,7 +2,7 @@
 
 [drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
 `docs/spec.md` の制約による整合性チェックで検査するツール。
-Windows / macOS / Linux のネイティブ CLI、ブラウザ (wasm-bindgen) で動く。
+Windows / macOS / Linux のネイティブ CLI、WASI、ブラウザ (wasm-bindgen) で動く。
 
 ## 使い方 (CLI)
 
@@ -65,6 +65,13 @@ console.log(checkText(yamlText, "network.yaml", "ja")); // CLI と同じ表示
 ```
 
 TypeScript の型定義 (`CheckResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
+
+## WASI
+
+```console
+$ cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+$ wasmtime run --dir . target/wasm32-wasip1/wasm-release/drawnw-check.wasm network.yaml
+```
 
 ## 構成
 
