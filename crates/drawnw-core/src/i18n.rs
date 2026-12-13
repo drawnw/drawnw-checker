@@ -135,6 +135,12 @@ pub enum Msg {
     },
     SameEndpoints,
     CloudInCable,
+    CableSiteMismatch {
+        a_device: String,
+        a_site: String,
+        b_device: String,
+        b_site: String,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -308,6 +314,14 @@ impl Msg {
             (CloudInCable, En) => write!(
                 s,
                 "cable endpoints must be device interfaces (clouds are only allowed on carrier links)"
+            ),
+            (CableSiteMismatch { a_device, a_site, b_device, b_site }, Ja) => write!(
+                s,
+                "cable の両端の機器は同じ拠点になければなりません: \"{a_device}\" は \"{a_site}\"、\"{b_device}\" は \"{b_site}\""
+            ),
+            (CableSiteMismatch { a_device, a_site, b_device, b_site }, En) => write!(
+                s,
+                "both ends of a cable must be at the same site: \"{a_device}\" is at \"{a_site}\", \"{b_device}\" is at \"{b_site}\""
             ),
         };
         s

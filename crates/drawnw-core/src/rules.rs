@@ -1,7 +1,7 @@
 //! Semantic constraints from `docs/spec.md`.
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
-//! element (R-7) skips silently so one mistake does not cascade.
+//! element (R-7, L-3) skip silently so one mistake does not cascade.
 
 use std::collections::HashMap;
 
@@ -204,6 +204,31 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                     format!("{base}/endpoints/{ei}"),
                     Msg::CloudInCable,
                 );
+            }
+        }
+
+        // L-3 (skipped when a device is unknown (R-4) or its site is unknown (R-1))
+        if ty == LinkType::Cable {
+            if let (Endpoint::Device { device: a, .. }, Endpoint::Device { device: b, .. }) =
+                (&eps[0], &eps[1])
+            {
+                if let (Some(&ai), Some(&bi)) = (devices.get(a.as_str()), devices.get(b.as_str())) {
+                    let (da, db) = (&doc.devices[ai], &doc.devices[bi]);
+                    let sites_known = sites.contains_key(da.site.as_str())
+                        && sites.contains_key(db.site.as_str());
+                    if sites_known && da.site != db.site {
+                        ctx.emit(
+                            rule::L3,
+                            format!("{base}/endpoints/1/device"),
+                            Msg::CableSiteMismatch {
+                                a_device: da.id.clone(),
+                                a_site: da.site.clone(),
+                                b_device: db.id.clone(),
+                                b_site: db.site.clone(),
+                            },
+                        );
+                    }
+                }
             }
         }
 
