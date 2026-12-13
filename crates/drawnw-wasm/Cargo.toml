@@ -1,0 +1,14 @@
+[package]
+name = "drawnw-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+drawnw-core = { version = "0.1.0", path = "../drawnw-core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
+wasm-bindgen = "0.2.130"
+
+[lib]
+crate-type = ["cdylib", "rlib"]

@@ -2,7 +2,7 @@
 
 [drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
 `docs/spec.md` の制約による整合性チェックで検査するツール。
-Windows / macOS / Linux のネイティブ CLI で動く。
+Windows / macOS / Linux のネイティブ CLI、ブラウザ (wasm-bindgen) で動く。
 
 ## 使い方 (CLI)
 
@@ -46,12 +46,33 @@ error[R-1]: "osaka" は sites[].id に存在しません
 - P-1 は同じ link 内の重複を数えない (L-1 で報告済み)。IF 名は完全一致で比較する
 - P-2 / R-6 は `carrier` の link のみ対象 (他の type の `circuit` は F-1 で報告済み)
 
+## ブラウザ / Node.js から使う
+
+```console
+$ cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release
+$ wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+```
+
+```js
+import init, { check, checkText, schema } from "./pkg/drawnw_wasm.js";
+await init();
+
+const result = check(yamlText, navigator.language); // { ok, errorCount, diagnostics: [...] }
+for (const d of result.diagnostics) {
+  console.log(d.rule, d.span?.start.line, d.message);
+}
+console.log(checkText(yamlText, "network.yaml", "ja")); // CLI と同じ表示
+```
+
+TypeScript の型定義 (`CheckResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
+
 ## 構成
 
 | クレート | 内容 |
 |---|---|
 | `crates/drawnw-core` | 検査本体。I/O を持たない (`check(&str) -> Report`) |
 | `crates/drawnw-cli` | CLI (`drawnw-check`) |
+| `crates/drawnw-wasm` | wasm-bindgen のバインディング |
 
 スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule として `crates/drawnw-core/spec/` に置き、
 `spec/schema/drawnw.schema.yaml` をビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。

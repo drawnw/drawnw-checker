@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/drawnw-core", "crates/drawnw-cli"]
+members = ["crates/drawnw-core", "crates/drawnw-cli", "crates/drawnw-wasm"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,3 +13,9 @@ license = "MIT OR Apache-2.0"
 lto = true
 codegen-units = 1
 strip = true
+
+# Smaller binaries for the browser / WASI builds: `cargo build --profile wasm-release --target ...`
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+strip = "debuginfo"  # keep the target_features section wasm-bindgen needs
