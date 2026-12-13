@@ -30,6 +30,7 @@ pub enum Severity {
 pub mod rule {
     pub const YAML: &str = "YAML";
     pub const SCHEMA: &str = "SCHEMA";
+    pub const U1: &str = "U-1";
 }
 
 #[derive(Clone, Debug)]

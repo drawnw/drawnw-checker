@@ -1,0 +1,45 @@
+//! Typed view of a schema-valid drawnw document.
+//!
+//! Only the fields needed by the semantic rules are modelled; everything else is
+//! already guaranteed by the schema.
+
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+pub struct Doc {
+    #[serde(default)]
+    pub sites: Vec<Site>,
+    #[serde(default)]
+    pub devices: Vec<Device>,
+    #[serde(default)]
+    pub clouds: Vec<Cloud>,
+    #[serde(default)]
+    pub circuits: Vec<Circuit>,
+    #[serde(default)]
+    pub segments: Vec<Segment>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Site {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Device {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Cloud {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Circuit {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Segment {
+    pub id: String,
+}

@@ -21,6 +21,28 @@ impl Lang {
     }
 }
 
+/// Top-level collections of a drawnw file that can be referenced by ID.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Sites,
+    Devices,
+    Clouds,
+    Circuits,
+    Segments,
+}
+
+impl Kind {
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Sites => "sites",
+            Kind::Devices => "devices",
+            Kind::Clouds => "clouds",
+            Kind::Circuits => "circuits",
+            Kind::Segments => "segments",
+        }
+    }
+}
+
 /// Every message the checker can emit. Rendering is deferred so one report can be shown in any language.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
@@ -89,6 +111,13 @@ pub enum Msg {
     BadEndpoint,
     SchemaOther {
         detail: String,
+    },
+
+    // --- semantic stage ---
+    DuplicateId {
+        kind: Kind,
+        id: String,
+        first_index: usize,
     },
 }
 
@@ -221,6 +250,17 @@ impl Msg {
             ),
             (SchemaOther { detail }, Ja) => write!(s, "スキーマ違反: {detail}"),
             (SchemaOther { detail }, En) => write!(s, "schema violation: {detail}"),
+
+            (DuplicateId { kind, id, first_index }, Ja) => write!(
+                s,
+                "{k}[].id \"{id}\" が重複しています ({k}[{first_index}] で定義済み)",
+                k = kind.key()
+            ),
+            (DuplicateId { kind, id, first_index }, En) => write!(
+                s,
+                "duplicate {k}[].id \"{id}\" (first defined at {k}[{first_index}])",
+                k = kind.key()
+            ),
         };
         s
     }

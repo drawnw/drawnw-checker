@@ -5,7 +5,9 @@
 
 pub mod diag;
 pub mod i18n;
+mod model;
 pub mod render;
+mod rules;
 mod schema;
 mod yaml;
 
@@ -28,7 +30,23 @@ pub fn check(src: &str) -> Report {
 
     let mut diagnostics = Vec::new();
     schema::validate(&loaded.value, &loaded.spans, &mut diagnostics);
-    finish(diagnostics)
+    if !diagnostics.is_empty() {
+        // Semantic rules assume a schema-valid document.
+        return finish(diagnostics);
+    }
+
+    match serde_json::from_value::<model::Doc>(loaded.value) {
+        Ok(doc) => finish(rules::check(&doc, &loaded.spans)),
+        Err(e) => finish(vec![Diagnostic::error(
+            rule::SCHEMA,
+            "",
+            Msg::SchemaOther {
+                detail: format!(
+                    "internal error: schema-valid document did not map to the model: {e}"
+                ),
+            },
+        )]),
+    }
 }
 
 fn finish(mut diagnostics: Vec<Diagnostic>) -> Report {

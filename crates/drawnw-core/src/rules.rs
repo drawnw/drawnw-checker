@@ -1,0 +1,75 @@
+//! Semantic constraints from `docs/spec.md`.
+
+use std::collections::HashMap;
+
+use crate::diag::{rule, Diagnostic};
+use crate::i18n::{Kind, Msg};
+use crate::model::Doc;
+use crate::yaml::SpanMap;
+
+struct Ctx<'a> {
+    spans: &'a SpanMap,
+    out: Vec<Diagnostic>,
+}
+
+impl Ctx<'_> {
+    fn emit(&mut self, rule: &'static str, pointer: String, msg: Msg) {
+        let mut d = Diagnostic::error(rule, pointer, msg);
+        d.span = self.spans.value(&d.pointer);
+        self.out.push(d);
+    }
+}
+
+/// ID → index of the first element with that ID. Also reports U-1.
+fn index_ids<'d>(
+    ctx: &mut Ctx,
+    kind: Kind,
+    ids: impl Iterator<Item = &'d str>,
+) -> HashMap<&'d str, usize> {
+    let mut map = HashMap::new();
+    for (i, id) in ids.enumerate() {
+        if let Some(&first_index) = map.get(id) {
+            ctx.emit(
+                rule::U1,
+                format!("/{}/{i}/id", kind.key()),
+                Msg::DuplicateId {
+                    kind,
+                    id: id.to_string(),
+                    first_index,
+                },
+            );
+        } else {
+            map.insert(id, i);
+        }
+    }
+    map
+}
+
+pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
+    let mut ctx = Ctx {
+        spans,
+        out: Vec::new(),
+    };
+    let ctx = &mut ctx;
+
+    // ---- U-1 / index ----
+    index_ids(ctx, Kind::Sites, doc.sites.iter().map(|s| s.id.as_str()));
+    index_ids(
+        ctx,
+        Kind::Devices,
+        doc.devices.iter().map(|d| d.id.as_str()),
+    );
+    index_ids(ctx, Kind::Clouds, doc.clouds.iter().map(|c| c.id.as_str()));
+    index_ids(
+        ctx,
+        Kind::Circuits,
+        doc.circuits.iter().map(|c| c.id.as_str()),
+    );
+    index_ids(
+        ctx,
+        Kind::Segments,
+        doc.segments.iter().map(|s| s.id.as_str()),
+    );
+
+    std::mem::take(&mut ctx.out)
+}
