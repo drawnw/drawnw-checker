@@ -268,18 +268,31 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
-        // R-6
-        if let (LinkType::Carrier, Some(c)) = (ty, &link.circuit) {
-            if !circuits.contains_key(c.as_str()) {
-                ctx.emit(
-                    rule::R6,
-                    format!("{base}/circuit"),
-                    Msg::UnknownRef {
-                        kind: Kind::Circuits,
-                        id: c.clone(),
-                    },
-                );
+        // F-1 / R-6
+        match (ty, &link.circuit) {
+            (LinkType::Carrier, None) => {
+                ctx.emit(rule::F1, format!("{base}/type"), Msg::CarrierMissingCircuit)
             }
+            (LinkType::Carrier, Some(c)) => {
+                if !circuits.contains_key(c.as_str()) {
+                    ctx.emit(
+                        rule::R6,
+                        format!("{base}/circuit"),
+                        Msg::UnknownRef {
+                            kind: Kind::Circuits,
+                            id: c.clone(),
+                        },
+                    );
+                }
+            }
+            (_, Some(_)) => ctx.emit(
+                rule::F1,
+                format!("{base}/circuit"),
+                Msg::CircuitNotAllowed {
+                    link_type: ty.as_str().into(),
+                },
+            ),
+            (_, None) => {}
         }
     }
 

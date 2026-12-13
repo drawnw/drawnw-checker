@@ -147,6 +147,10 @@ pub enum Msg {
         link_type: String,
     },
     UnknownBothSides,
+    CarrierMissingCircuit,
+    CircuitNotAllowed {
+        link_type: String,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -351,6 +355,14 @@ impl Msg {
             ),
             (UnknownBothSides, Ja) => write!(s, "両方の端点を接続先不明にすることはできません"),
             (UnknownBothSides, En) => write!(s, "only one endpoint may be {{ unknown: true }}"),
+            (CarrierMissingCircuit, Ja) => write!(s, "carrier には circuit が必須です"),
+            (CarrierMissingCircuit, En) => write!(s, "carrier links require a circuit"),
+            (CircuitNotAllowed { link_type }, Ja) => {
+                write!(s, "circuit は carrier でのみ指定できます ({link_type} には指定できません)")
+            }
+            (CircuitNotAllowed { link_type }, En) => {
+                write!(s, "circuit is only allowed on carrier links, not on {link_type}")
+            }
         };
         s
     }
