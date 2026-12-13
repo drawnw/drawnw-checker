@@ -1,0 +1,8 @@
+# expect: R-1
+# R-1: devices[].site は sites[].id に存在しなければならない
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+devices:
+  - { id: d, site: osaka }  # R-1: サイト osaka は存在しない (存在するのは hq)

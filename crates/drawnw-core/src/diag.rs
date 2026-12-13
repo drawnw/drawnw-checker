@@ -32,6 +32,7 @@ pub mod rule {
     pub const SCHEMA: &str = "SCHEMA";
     pub const U1: &str = "U-1";
     pub const U2: &str = "U-2";
+    pub const R1: &str = "R-1";
 }
 
 #[derive(Clone, Debug)]

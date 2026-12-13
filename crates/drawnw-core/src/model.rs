@@ -27,6 +27,7 @@ pub struct Site {
 #[derive(Debug, Deserialize)]
 pub struct Device {
     pub id: String,
+    pub site: String,
     #[serde(default)]
     pub interfaces: Vec<Interface>,
 }

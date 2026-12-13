@@ -124,6 +124,10 @@ pub enum Msg {
         name: String,
         first_index: usize,
     },
+    UnknownRef {
+        kind: Kind,
+        id: String,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -274,6 +278,12 @@ impl Msg {
                 s,
                 "duplicate interface name \"{name}\" on device \"{device}\" (first defined at interfaces[{first_index}])"
             ),
+            (UnknownRef { kind, id }, Ja) => {
+                write!(s, "\"{id}\" は {}[].id に存在しません", kind.key())
+            }
+            (UnknownRef { kind, id }, En) => {
+                write!(s, "\"{id}\" is not defined in {}[].id", kind.key())
+            }
         };
         s
     }

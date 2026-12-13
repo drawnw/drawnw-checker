@@ -53,7 +53,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     let ctx = &mut ctx;
 
     // ---- U-1 / index ----
-    index_ids(ctx, Kind::Sites, doc.sites.iter().map(|s| s.id.as_str()));
+    let sites = index_ids(ctx, Kind::Sites, doc.sites.iter().map(|s| s.id.as_str()));
     index_ids(
         ctx,
         Kind::Devices,
@@ -71,8 +71,19 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         doc.segments.iter().map(|s| s.id.as_str()),
     );
 
-    // ---- devices: U-2 ----
+    // ---- devices: R-1, U-2 ----
     for (di, dev) in doc.devices.iter().enumerate() {
+        let site_known = sites.contains_key(dev.site.as_str());
+        if !site_known {
+            ctx.emit(
+                rule::R1,
+                format!("/devices/{di}/site"),
+                Msg::UnknownRef {
+                    kind: Kind::Sites,
+                    id: dev.site.clone(),
+                },
+            );
+        }
         let mut names: HashMap<&str, usize> = HashMap::new();
         for (ii, iface) in dev.interfaces.iter().enumerate() {
             if let Some(&first_index) = names.get(iface.name.as_str()) {
