@@ -128,6 +128,11 @@ pub enum Msg {
         kind: Kind,
         id: String,
     },
+    SegmentSiteMismatch {
+        device: String,
+        site: String,
+        segment: String,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -284,6 +289,14 @@ impl Msg {
             (UnknownRef { kind, id }, En) => {
                 write!(s, "\"{id}\" is not defined in {}[].id", kind.key())
             }
+            (SegmentSiteMismatch { device, site, segment }, Ja) => write!(
+                s,
+                "機器 \"{device}\" の拠点 \"{site}\" が、セグメント \"{segment}\" の sites に含まれていません"
+            ),
+            (SegmentSiteMismatch { device, site, segment }, En) => write!(
+                s,
+                "site \"{site}\" of device \"{device}\" is not listed in sites of segment \"{segment}\""
+            ),
         };
         s
     }

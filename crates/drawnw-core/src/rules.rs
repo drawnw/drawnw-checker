@@ -1,4 +1,7 @@
 //! Semantic constraints from `docs/spec.md`.
+//!
+//! Policy: when a reference is broken (R-*), rules that depend on the referenced
+//! element (R-7) skips silently so one mistake does not cascade.
 
 use std::collections::HashMap;
 
@@ -87,7 +90,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         }
     }
 
-    // ---- devices: R-1, U-2, R-3 ----
+    // ---- devices: R-1, U-2, R-3, R-7 ----
     for (di, dev) in doc.devices.iter().enumerate() {
         let site_known = sites.contains_key(dev.site.as_str());
         if !site_known {
@@ -117,15 +120,26 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
             for (j, seg_id) in iface.segments.iter().enumerate() {
                 let ptr = format!("/devices/{di}/interfaces/{ii}/segments/{j}");
-                if !segments.contains_key(seg_id.as_str()) {
-                    ctx.emit(
+                match segments.get(seg_id.as_str()) {
+                    None => ctx.emit(
                         rule::R3,
                         ptr,
                         Msg::UnknownRef {
                             kind: Kind::Segments,
                             id: seg_id.clone(),
                         },
-                    );
+                    ),
+                    Some(&s) if site_known && !doc.segments[s].sites.contains(&dev.site) => ctx
+                        .emit(
+                            rule::R7,
+                            ptr,
+                            Msg::SegmentSiteMismatch {
+                                device: dev.id.clone(),
+                                site: dev.site.clone(),
+                                segment: seg_id.clone(),
+                            },
+                        ),
+                    Some(_) => {}
                 }
             }
         }

@@ -38,6 +38,7 @@ pub mod rule {
     pub const R4: &str = "R-4";
     pub const R5: &str = "R-5";
     pub const R6: &str = "R-6";
+    pub const R7: &str = "R-7";
 }
 
 #[derive(Clone, Debug)]
