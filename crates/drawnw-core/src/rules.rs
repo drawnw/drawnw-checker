@@ -71,6 +71,22 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         doc.segments.iter().map(|s| s.id.as_str()),
     );
 
+    // ---- segments: R-2 ----
+    for (si, seg) in doc.segments.iter().enumerate() {
+        for (j, site) in seg.sites.iter().enumerate() {
+            if !sites.contains_key(site.as_str()) {
+                ctx.emit(
+                    rule::R2,
+                    format!("/segments/{si}/sites/{j}"),
+                    Msg::UnknownRef {
+                        kind: Kind::Sites,
+                        id: site.clone(),
+                    },
+                );
+            }
+        }
+    }
+
     // ---- devices: R-1, U-2 ----
     for (di, dev) in doc.devices.iter().enumerate() {
         let site_known = sites.contains_key(dev.site.as_str());

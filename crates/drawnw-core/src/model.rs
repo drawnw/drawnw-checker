@@ -50,4 +50,5 @@ pub struct Circuit {
 #[derive(Debug, Deserialize)]
 pub struct Segment {
     pub id: String,
+    pub sites: Vec<String>,
 }
