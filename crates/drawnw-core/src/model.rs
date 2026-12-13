@@ -35,6 +35,8 @@ pub struct Device {
 #[derive(Debug, Deserialize)]
 pub struct Interface {
     pub name: String,
+    #[serde(default)]
+    pub segments: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

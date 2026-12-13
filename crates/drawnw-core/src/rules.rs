@@ -65,7 +65,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         Kind::Circuits,
         doc.circuits.iter().map(|c| c.id.as_str()),
     );
-    index_ids(
+    let segments = index_ids(
         ctx,
         Kind::Segments,
         doc.segments.iter().map(|s| s.id.as_str()),
@@ -87,7 +87,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         }
     }
 
-    // ---- devices: R-1, U-2 ----
+    // ---- devices: R-1, U-2, R-3 ----
     for (di, dev) in doc.devices.iter().enumerate() {
         let site_known = sites.contains_key(dev.site.as_str());
         if !site_known {
@@ -114,6 +114,19 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                 );
             } else {
                 names.insert(&iface.name, ii);
+            }
+            for (j, seg_id) in iface.segments.iter().enumerate() {
+                let ptr = format!("/devices/{di}/interfaces/{ii}/segments/{j}");
+                if !segments.contains_key(seg_id.as_str()) {
+                    ctx.emit(
+                        rule::R3,
+                        ptr,
+                        Msg::UnknownRef {
+                            kind: Kind::Segments,
+                            id: seg_id.clone(),
+                        },
+                    );
+                }
             }
         }
     }
