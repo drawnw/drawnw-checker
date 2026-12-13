@@ -110,7 +110,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         }
     }
 
-    // ---- devices: R-1, U-2, R-3, R-7, W-2 ----
+    // ---- devices: R-1, U-2, R-3, R-7, W-2, W-3 ----
     // Interface name → index, per device. Built for U-2 and reused by W-1.
     let mut iface_names: Vec<HashMap<&str, usize>> = Vec::with_capacity(doc.devices.len());
     for (di, dev) in doc.devices.iter().enumerate() {
@@ -142,12 +142,27 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
             for (fi, field, value) in [(0, "ipv4", &iface.ipv4), (1, "ipv6", &iface.ipv6)] {
                 let Some(value) = value else { continue };
-                if Cidr::parse(value, fi == 1).is_none() {
+                let ptr = format!("/devices/{di}/interfaces/{ii}/{field}");
+                // A link-local address with a zone ID is not CIDR, but it is reported as
+                // W-3 below rather than as W-2.
+                let parsed = Cidr::parse(value, fi == 1)
+                    .or_else(|| (fi == 1).then(|| Cidr::parse_scoped_link_local(value))?);
+                let Some(addr) = parsed else {
                     ctx.warn(
                         rule::W2,
-                        format!("/devices/{di}/interfaces/{ii}/{field}"),
+                        ptr,
                         Msg::InvalidCidr {
                             field,
+                            value: value.clone(),
+                        },
+                    );
+                    continue;
+                };
+                if addr.is_ipv6_link_local() {
+                    ctx.warn(
+                        rule::W3,
+                        ptr,
+                        Msg::Ipv6LinkLocal {
                             value: value.clone(),
                         },
                     );

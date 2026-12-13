@@ -172,6 +172,9 @@ pub enum Msg {
         field: &'static str,
         value: String,
     },
+    Ipv6LinkLocal {
+        value: String,
+    },
 }
 
 fn cidr_example(field: &str) -> &'static str {
@@ -431,6 +434,14 @@ impl Msg {
                 s,
                 "\"{value}\" is not a valid {field} CIDR (e.g. {})",
                 cidr_example(field)
+            ),
+            (Ipv6LinkLocal { value }, Ja) => write!(
+                s,
+                "\"{value}\" はリンクローカルアドレス (fe80::/10) です (自動で付くリンクローカルアドレスは書きません)"
+            ),
+            (Ipv6LinkLocal { value }, En) => write!(
+                s,
+                "\"{value}\" is a link-local address (fe80::/10); automatically assigned link-local addresses are not recorded"
             ),
         };
         s

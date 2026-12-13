@@ -55,6 +55,8 @@ pub mod rule {
     pub const W1: &str = "W-1";
     /// Warning: `ipv4` / `ipv6` of an interface or segment is not a valid CIDR of that family.
     pub const W2: &str = "W-2";
+    /// Warning: an interface lists an IPv6 link-local address (reference.md: do not record it).
+    pub const W3: &str = "W-3";
 }
 
 #[derive(Clone, Debug)]
