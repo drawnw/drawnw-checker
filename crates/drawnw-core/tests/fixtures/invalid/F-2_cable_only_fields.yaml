@@ -1,0 +1,24 @@
+# expect: F-2, F-2, F-2, F-2
+# F-2: label / speed / media は cable でのみ指定できる。項目ごとに 1 件ずつ報告する
+drawnw: "0.1"
+network: { name: test }
+sites:
+  - { id: hq, name: HQ }
+  - { id: br, name: Branch }
+devices:
+  - { id: a, site: hq }
+  - { id: b, site: br }
+clouds:
+  - { id: inet, name: Internet }
+circuits:
+  - { id: k, provider: P, service: S }
+links:
+  - type: carrier
+    endpoints: [{ device: a, interface: wan }, { cloud: inet }]
+    circuit: k
+    label: X-1  # F-2: carrier に label
+    speed: 1G   # F-2: carrier に speed
+    media: SMF  # F-2: carrier に media
+  - type: wireless
+    endpoints: [{ device: a, interface: radio0 }, { device: b, interface: radio0 }]
+    speed: 300M  # F-2: wireless に speed

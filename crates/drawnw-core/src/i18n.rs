@@ -151,6 +151,10 @@ pub enum Msg {
     CircuitNotAllowed {
         link_type: String,
     },
+    CableOnlyField {
+        field: &'static str,
+        link_type: String,
+    },
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -362,6 +366,12 @@ impl Msg {
             }
             (CircuitNotAllowed { link_type }, En) => {
                 write!(s, "circuit is only allowed on carrier links, not on {link_type}")
+            }
+            (CableOnlyField { field, link_type }, Ja) => {
+                write!(s, "{field} は cable でのみ指定できます ({link_type} には指定できません)")
+            }
+            (CableOnlyField { field, link_type }, En) => {
+                write!(s, "{field} is only allowed on cable links, not on {link_type}")
             }
         };
         s

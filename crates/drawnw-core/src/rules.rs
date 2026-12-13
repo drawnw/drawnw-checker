@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use crate::diag::{rule, Diagnostic};
 use crate::i18n::{Kind, Msg};
 use crate::model::{Doc, Endpoint, LinkType};
-use crate::yaml::SpanMap;
+use crate::yaml::{escape, SpanMap};
 
 struct Ctx<'a> {
     spans: &'a SpanMap,
@@ -293,6 +293,26 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                 },
             ),
             (_, None) => {}
+        }
+
+        // F-2
+        if ty != LinkType::Cable {
+            for (field, value) in [
+                ("label", &link.label),
+                ("speed", &link.speed),
+                ("media", &link.media),
+            ] {
+                if value.is_some() {
+                    ctx.emit(
+                        rule::F2,
+                        format!("{base}/{}", escape(field)),
+                        Msg::CableOnlyField {
+                            field,
+                            link_type: ty.as_str().into(),
+                        },
+                    );
+                }
+            }
         }
     }
 

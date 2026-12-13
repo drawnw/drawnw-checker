@@ -82,6 +82,9 @@ pub struct Link {
     pub link_type: LinkType,
     pub endpoints: Vec<Endpoint>,
     pub circuit: Option<String>,
+    pub label: Option<String>,
+    pub speed: Option<String>,
+    pub media: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
