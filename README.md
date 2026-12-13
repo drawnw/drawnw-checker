@@ -2,6 +2,32 @@
 
 [drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
 `docs/spec.md` の制約による整合性チェックで検査するツール。
+Windows / macOS / Linux のネイティブ CLI で動く。
+
+## 使い方 (CLI)
+
+```console
+$ cargo install --path crates/drawnw-cli
+$ drawnw-check network.yaml
+error[R-1]: "osaka" は sites[].id に存在しません
+ --> network.yaml:7:11
+  |
+7 |     site: osaka
+  |           ^^^^^
+  = /devices/0/site
+
+1 個のファイルを検査しました: 1 件のエラー
+```
+
+| オプション | 説明 |
+|---|---|
+| `<FILE>...` | 検査するファイル。`-` で標準入力 |
+| `--format human\|json` | 出力形式 (既定: `human`) |
+| `--lang auto\|ja\|en` | メッセージの言語 (既定: `LC_ALL` / `LC_MESSAGES` / `LANG` / OS の設定から判定) |
+| `--color auto\|always\|never` | 色付け (`NO_COLOR` にも従う) |
+| `--print-schema` | 埋め込みのスキーマを JSON で出力 |
+
+終了コード: `0` 問題なし / `1` 違反あり / `2` 読み込み・使い方のエラー
 
 ## 検査の流れ
 
@@ -25,6 +51,7 @@
 | クレート | 内容 |
 |---|---|
 | `crates/drawnw-core` | 検査本体。I/O を持たない (`check(&str) -> Report`) |
+| `crates/drawnw-cli` | CLI (`drawnw-check`) |
 
 スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule として `crates/drawnw-core/spec/` に置き、
 `spec/schema/drawnw.schema.yaml` をビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/drawnw-core"]
+members = ["crates/drawnw-core", "crates/drawnw-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -8,3 +8,8 @@ edition = "2021"
 # Required by jsonschema and saphyr-parser.
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
