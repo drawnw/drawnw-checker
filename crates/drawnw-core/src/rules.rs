@@ -188,6 +188,22 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             ctx.emit(rule::L1, format!("{base}/endpoints/1"), Msg::SameEndpoints);
         }
 
+        // L-6: anything involving { unknown: true }
+        let is_unknown = |ep: &Endpoint| matches!(ep, Endpoint::Unknown { .. });
+        if ty != LinkType::Cable {
+            for (ei, _) in distinct.iter().enumerate().filter(|(_, ep)| is_unknown(ep)) {
+                ctx.emit(
+                    rule::L6,
+                    format!("{base}/endpoints/{ei}"),
+                    Msg::UnknownNotCable {
+                        link_type: ty.as_str().into(),
+                    },
+                );
+            }
+        } else if eps.iter().all(is_unknown) {
+            ctx.emit(rule::L6, format!("{base}/endpoints"), Msg::UnknownBothSides);
+        }
+
         // L-2 / L-4 / L-5: endpoint kinds per type. The same cloud on both sides is already
         // L-1; report it once.
         let clouds_at: Vec<usize> = if eps[0] == eps[1] {

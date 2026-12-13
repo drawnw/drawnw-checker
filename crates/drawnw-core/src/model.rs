@@ -65,6 +65,16 @@ pub enum LinkType {
     Carrier,
 }
 
+impl LinkType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LinkType::Cable => "cable",
+            LinkType::Wireless => "wireless",
+            LinkType::Carrier => "carrier",
+        }
+    }
+}
+
 /// `null` and omission mean the same thing (reference.md), so both map to `None`.
 #[derive(Debug, Deserialize)]
 pub struct Link {

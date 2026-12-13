@@ -143,6 +143,10 @@ pub enum Msg {
     },
     CloudInWireless,
     CarrierWithoutDevice,
+    UnknownNotCable {
+        link_type: String,
+    },
+    UnknownBothSides,
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -337,6 +341,16 @@ impl Msg {
             (CarrierWithoutDevice, En) => {
                 write!(s, "at least one endpoint of a carrier link must be a device interface")
             }
+            (UnknownNotCable { link_type }, Ja) => write!(
+                s,
+                "接続先不明の端点 {{ unknown: true }} は cable でのみ使えます ({link_type} には使えません)"
+            ),
+            (UnknownNotCable { link_type }, En) => write!(
+                s,
+                "{{ unknown: true }} endpoints are only allowed on cable links, not on {link_type}"
+            ),
+            (UnknownBothSides, Ja) => write!(s, "両方の端点を接続先不明にすることはできません"),
+            (UnknownBothSides, En) => write!(s, "only one endpoint may be {{ unknown: true }}"),
         };
         s
     }
