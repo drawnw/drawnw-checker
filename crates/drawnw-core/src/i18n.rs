@@ -134,6 +134,7 @@ pub enum Msg {
         segment: String,
     },
     SameEndpoints,
+    CloudInCable,
 }
 
 fn type_name(t: &str, lang: Lang) -> &str {
@@ -300,6 +301,14 @@ impl Msg {
             ),
             (SameEndpoints, Ja) => write!(s, "2 つの端点が同一です"),
             (SameEndpoints, En) => write!(s, "both endpoints are identical"),
+            (CloudInCable, Ja) => write!(
+                s,
+                "cable の端点には機器の IF を指定してください (クラウドは carrier でのみ使えます)"
+            ),
+            (CloudInCable, En) => write!(
+                s,
+                "cable endpoints must be device interfaces (clouds are only allowed on carrier links)"
+            ),
         };
         s
     }

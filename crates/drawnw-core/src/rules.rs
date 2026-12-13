@@ -188,6 +188,25 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             ctx.emit(rule::L1, format!("{base}/endpoints/1"), Msg::SameEndpoints);
         }
 
+        // L-2: endpoint kinds per type. The same cloud on both sides is already L-1;
+        // report it once.
+        let clouds_at: Vec<usize> = if eps[0] == eps[1] {
+            Vec::new()
+        } else {
+            (0..eps.len())
+                .filter(|&i| matches!(eps[i], Endpoint::Cloud { .. }))
+                .collect()
+        };
+        if ty == LinkType::Cable {
+            for &ei in &clouds_at {
+                ctx.emit(
+                    rule::L2,
+                    format!("{base}/endpoints/{ei}"),
+                    Msg::CloudInCable,
+                );
+            }
+        }
+
         // R-6
         if let (LinkType::Carrier, Some(c)) = (ty, &link.circuit) {
             if !circuits.contains_key(c.as_str()) {
