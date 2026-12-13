@@ -1,8 +1,15 @@
 # drawnw-core
 
-[drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
-`docs/spec.md` の制約による整合性チェックで検査するツール。
-Windows / macOS / Linux のネイティブ CLI、WASI、ブラウザ (wasm-bindgen) で動く。
+[drawnw](https://github.com/drawnw/spec) ファイルを扱う処理 (読み込み・検査) の実装。
+drawnw を扱うツールや各言語の SDK は、ここの実装をバインディング経由で使い、仕様の解釈を 1 か所に揃える。
+
+現在提供しているもの:
+
+- **drawnw-check**: drawnw ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
+  `docs/spec.md` の制約による整合性チェックで検査する。
+  Windows / macOS / Linux のネイティブ CLI、WASI、ブラウザ / Node.js (wasm-bindgen) で動く
+
+旧リポジトリ名は `drawnw-checker` (GitHub 上の旧 URL はこのリポジトリへリダイレクトされる)。
 
 ## 使い方 (CLI)
 
