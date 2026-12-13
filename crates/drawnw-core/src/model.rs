@@ -57,9 +57,21 @@ pub struct Segment {
     pub sites: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkType {
+    Cable,
+    Wireless,
+    Carrier,
+}
+
+/// `null` and omission mean the same thing (reference.md), so both map to `None`.
 #[derive(Debug, Deserialize)]
 pub struct Link {
+    #[serde(rename = "type")]
+    pub link_type: LinkType,
     pub endpoints: Vec<Endpoint>,
+    pub circuit: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
