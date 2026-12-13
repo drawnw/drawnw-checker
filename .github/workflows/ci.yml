@@ -53,3 +53,20 @@ jobs:
         with:
           name: drawnw-wasm-web
           path: pkg
+
+  types:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bindings/ts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      # The generated TypeScript types must match the embedded schema (e.g. after moving the spec submodule).
+      - run: npm run check:types

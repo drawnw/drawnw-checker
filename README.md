@@ -122,6 +122,13 @@ $ git -C spec checkout <コミット>
 $ git add spec
 ```
 
+スキーマを更新したら、TypeScript の型 (`bindings/ts/types/drawnw.d.ts`) も生成し直してコミットする
+(CI は型が最新でないと失敗する)。
+
+```console
+$ cd bindings/ts && npm ci && npm run gen:types
+```
+
 テスト用のファイルは `crates/drawnw-check/tests/fixtures/` にある。
 
 - `valid/`: エラーがないこと (警告は出てもよい)
