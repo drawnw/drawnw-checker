@@ -1,0 +1,20 @@
+{
+  "name": "@drawnw/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reading and checking drawnw files (WebAssembly build of drawnw-core)",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drawnw/drawnw-core.git",
+    "directory": "bindings/ts"
+  },
+  "type": "module",
+  "scripts": {
+    "gen:types": "node scripts/gen-types.mjs",
+    "check:types": "node scripts/gen-types.mjs --check"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "16.0.0"
+  }
+}
