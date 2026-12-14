@@ -66,15 +66,15 @@ error[R-1]: "osaka" は sites[].id に存在しません
 | W-6 | link が解約済み (`status: decommissioned`) の回線を参照している |
 | W-7 | cable が同じ機器の異なる IF 同士を結んでいる (同じ IF 同士は L-1) |
 
-## ブラウザ / Node.js から使う
+## ブラウザ / Node.js から使う (npm: `@drawnw/core`)
 
 ```console
-$ cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release
-$ wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+$ npm install @drawnw/core
 ```
 
 ```js
-import init, { check, checkText, parse, schema } from "./pkg/drawnw_wasm.js";
+// ブラウザ / バンドラ (Vite など): 最初に init() で .wasm を読み込む
+import init, { check, checkText, parse, schema } from "@drawnw/core";
 await init();
 
 const result = check(yamlText, navigator.language); // { ok, errorCount, warningCount, diagnostics: [...] }
@@ -87,6 +87,11 @@ console.log(checkText(yamlText, "network.yaml", "ja")); // CLI と同じ表示
 const parsed = parse(yamlText, "ja"); // { ok, value, hasComments, diagnostics: [...] }
 ```
 
+```js
+// Node.js: init() は不要 (import でも require でもよい)
+import { check } from "@drawnw/core";
+```
+
 | 関数 | 内容 |
 |---|---|
 | `check(src, lang?)` | 検査する。`{ ok, errorCount, warningCount, diagnostics }` |
@@ -97,7 +102,43 @@ const parsed = parse(yamlText, "ja"); // { ok, value, hasComments, diagnostics: 
 
 `parse` の値は `check` と同じ規則 (YAML 1.2 core schema) で読む。`hasComments` は YAML にコメントが 1 つでもあれば `true`。
 
-TypeScript の型定義 (`CheckResult` / `ParseResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
+TypeScript の型:
+
+- 関数の引数・戻り値 (`CheckResult` / `ParseResult` / `Diagnostic`) は `@drawnw/core` から
+- drawnw の内容 (`DrawnwDocument` / `Device` / `Link` / `Endpoint` など) は `@drawnw/core/types` から。スキーマから生成している
+
+```ts
+import type { DrawnwDocument } from "@drawnw/core/types";
+const doc = parse(yamlText).value as DrawnwDocument; // スキーマ違反があっても値は返るので、型は目安
+```
+
+パッケージの中身は `bindings/ts/` にある (wasm-bindgen の `nodejs` 版と `web` 版を、`exports` の `node` 条件で振り分ける)。
+
+```console
+$ cd bindings/ts
+$ npm ci
+$ npm run build   # cargo build (wasm32) → wasm-bindgen → dist/。wasm-bindgen-cli は Cargo.lock と同じバージョンが必要
+$ npm test        # Node.js 版・web 版のテストと、型の解決 (nodenext / bundler) の確認
+```
+
+`.wasm` のサイズ (0.1.0 時点。`npm run build` の最後に表示される):
+
+| | サイズ |
+|---|---|
+| そのまま | 3,556 KiB |
+| gzip (レベル 9) | 1,063 KiB |
+| brotli (品質 11) | 761 KiB |
+| 参考: `wasm-opt -Oz` 後 | 2,423 KiB (gzip 881 KiB / brotli 620 KiB) |
+
+`wasm-opt` はまだビルドに入れていない (binaryen が必要になるため)。
+
+### 公開
+
+`v0.1.0` のようなタグを push すると、`.github/workflows/release.yml` がビルド・テストして npm に公開し、
+同じ tarball を GitHub Release に添付する。npm の Trusted Publishing を使うので、npm のトークンは GitHub に置かない。
+
+- 公開前に、`bindings/ts/package.json` と Cargo ワークスペース (`Cargo.toml`) のバージョンを揃えて上げる
+  (`npm run check:version` が確かめる。タグとも一致しないと公開しない)
 
 ## WASI
 

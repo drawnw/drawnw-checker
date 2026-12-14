@@ -1,8 +1,14 @@
 {
   "name": "@drawnw/core",
   "version": "0.1.0",
-  "private": true,
   "description": "Reading and checking drawnw files (WebAssembly build of drawnw-core)",
+  "keywords": [
+    "drawnw",
+    "network",
+    "diagram",
+    "yaml",
+    "wasm"
+  ],
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
@@ -10,11 +16,37 @@
     "directory": "bindings/ts"
   },
   "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./dist/node/drawnw_wasm.d.ts",
+        "default": "./dist/node/drawnw_wasm.js"
+      },
+      "types": "./dist/web/drawnw_wasm.d.ts",
+      "default": "./dist/web/drawnw_wasm.js"
+    },
+    "./types": {
+      "types": "./types/drawnw.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "types"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/node.test.mjs test/web.test.mjs && npm run test:types",
+    "test:types": "tsc -p test/types/tsconfig.nodenext.json && tsc -p test/types/tsconfig.bundler.json",
     "gen:types": "node scripts/gen-types.mjs",
-    "check:types": "node scripts/gen-types.mjs --check"
+    "check:types": "node scripts/gen-types.mjs --check",
+    "check:version": "node scripts/check-version.mjs"
   },
   "devDependencies": {
-    "json-schema-to-typescript": "16.0.0"
+    "json-schema-to-typescript": "16.0.0",
+    "typescript": "7.0.2"
   }
 }

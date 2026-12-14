@@ -1,0 +1,44 @@
+# Publishes @drawnw/core to npm when a version tag (v0.1.0, ...) is pushed.
+#
+# Uses npm Trusted Publishing (OIDC): no npm token is stored in GitHub. The package's settings on
+# npmjs.com must name this repository and this workflow file (release.yml) as a trusted publisher.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # GitHub Release
+  id-token: write # npm Trusted Publishing and provenance
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bindings/ts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      # Trusted Publishing needs npm 11.5.1 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: cargo install wasm-bindgen-cli --version "$(cargo metadata --format-version 1 | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')" --locked
+      - run: npm ci
+      - run: npm run check:types
+      - run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - run: npm run build
+      - run: npm test
+      # Publish the same tarball that is attached to the GitHub Release.
+      - run: npm pack
+      - run: npm publish ./drawnw-core-*.tgz --provenance --access public
+      - run: gh release create "$GITHUB_REF_NAME" ./drawnw-core-*.tgz --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
