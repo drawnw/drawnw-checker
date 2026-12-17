@@ -18,7 +18,7 @@ export type Endpoint =
        */
       device: string;
       /**
-       * インターフェース名 (devices[].interfaces に宣言されていなくてもよい)
+       * インターフェースID (devices[].interfaces に宣言されていなくてもよい)
        */
       interface: string;
     }
@@ -30,23 +30,54 @@ export type Endpoint =
     }
   | {
       unknown: true;
+    }
+  | {
+      none: true;
     };
 
 /**
  * ネットワーク構成の事実を記録する DSL ファイル全体。
  */
 export interface DrawnwDocument {
+  areas?: Area[];
   circuits?: Circuit[];
   clouds?: Cloud[];
   devices?: Device[];
   /**
    * drawnw スキーマバージョン
    */
-  drawnw: "0.1";
+  drawnw: "0.2";
   links?: Link[];
   network: NetworkMeta;
   segments?: Segment[];
-  sites?: Site[];
+}
+/**
+ * エリア (拠点・建物・フロア・ラックなど、機器の設置場所)。parent で入れ子にできる。
+ *
+ * This interface was referenced by `DrawnwDocument`'s JSON-Schema
+ * via the `definition` "Area".
+ */
+export interface Area {
+  /**
+   * 補足
+   */
+  description?: string | null;
+  /**
+   * エリアID (ファイル内で一意)
+   */
+  id: string;
+  /**
+   * 所在地
+   */
+  location?: string | null;
+  /**
+   * エリア名
+   */
+  name?: string | null;
+  /**
+   * 親エリアID (areas を参照)。省略すると最上位のエリア
+   */
+  parent?: string | null;
 }
 /**
  * キャリア回線契約。結線 (link) とは分離して契約情報を保持する。
@@ -106,7 +137,7 @@ export interface Cloud {
   /**
    * クラウドの名称
    */
-  name: string;
+  name?: string | null;
 }
 /**
  * ネットワーク機器・端末。
@@ -115,6 +146,10 @@ export interface Cloud {
  * via the `definition` "Device".
  */
 export interface Device {
+  /**
+   * 設置エリアID (areas を参照)
+   */
+  area: string;
   /**
    * 補足
    */
@@ -127,6 +162,10 @@ export interface Device {
    * インターフェース定義
    */
   interfaces?: Interface[];
+  /**
+   * 機器名
+   */
+  name?: string | null;
   /**
    * 機種・型番
    */
@@ -149,10 +188,6 @@ export interface Device {
     | "server"
     | "client"
     | "other";
-  /**
-   * 設置拠点ID (sites を参照)
-   */
-  site: string;
 }
 /**
  * 機器のインターフェース (物理・論理)。
@@ -165,6 +200,10 @@ export interface Interface {
    * 補足
    */
   description?: string | null;
+  /**
+   * インターフェースID (機器内で一意)
+   */
+  id: string;
   /**
    * IPv4アドレス (CIDR形式)
    */
@@ -182,9 +221,9 @@ export interface Interface {
    */
   mgmt?: boolean | null;
   /**
-   * インターフェース名 (機器内で一意)
+   * インターフェース名
    */
-  name: string;
+  name?: string | null;
   /**
    * 所属セグメントIDの一覧 (segments を参照。複数の VLAN を流すトランクポートは複数書く)
    */
@@ -244,9 +283,13 @@ export interface NetworkMeta {
    */
   description?: string | null;
   /**
+   * ネットワークID
+   */
+  id: string;
+  /**
    * ネットワーク名
    */
-  name: string;
+  name?: string | null;
 }
 /**
  * セグメント (VLAN / サブネット)。
@@ -255,6 +298,12 @@ export interface NetworkMeta {
  * via the `definition` "Segment".
  */
 export interface Segment {
+  /**
+   * 所属エリアIDの一覧 (areas を参照。複数エリアに延伸している場合はすべてのエリアを書く。子孫のエリアにも及ぶ)
+   *
+   * @minItems 1
+   */
+  areas: [string, ...string[]];
   /**
    * 補足
    */
@@ -276,37 +325,7 @@ export interface Segment {
    */
   name?: string | null;
   /**
-   * 所属拠点IDの一覧 (sites を参照。複数拠点に延伸している場合はすべての拠点を書く)
-   *
-   * @minItems 1
-   */
-  sites: [string, ...string[]];
-  /**
    * VLAN ID
    */
   vlan?: number | null;
-}
-/**
- * 拠点 (機器の設置場所)。
- *
- * This interface was referenced by `DrawnwDocument`'s JSON-Schema
- * via the `definition` "Site".
- */
-export interface Site {
-  /**
-   * 補足
-   */
-  description?: string | null;
-  /**
-   * 拠点ID (ファイル内で一意)
-   */
-  id: string;
-  /**
-   * 所在地
-   */
-  location?: string | null;
-  /**
-   * 拠点名
-   */
-  name: string;
 }

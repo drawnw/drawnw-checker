@@ -1,18 +1,18 @@
 # expect: W-2, W-2, W-2, W-2, W-2
 # W-2 (チェッカー独自の警告): IF とセグメントの ipv4 / ipv6 は CIDR 形式 (アドレス/プレフィックス長) で書く
 # reference.md では CIDR 形式と決まっているが、スキーマは文字列であることしか確かめない
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
   - id: rt
-    site: hq
+    area: hq
     interfaces:
-      - { name: ge0, ipv4: 10.0.0.1 }        # W-2: プレフィックス長がない
-      - { name: ge1, ipv4: 10.0.0.256/24 }   # W-2: 256 はアドレスとして範囲外
-      - { name: ge2, ipv4: 10.0.0.1/33 }     # W-2: IPv4 のプレフィックス長は 32 まで
-      - { name: ge3, ipv6: 192.0.2.1/24 }    # W-2: ipv6 の欄に IPv4 アドレス
-      - { name: ge4, ipv4: 192.0.2.1/24, ipv6: 2001:db8::1/64 }  # 警告なし: 正しい形式
+      - { id: ge0, ipv4: 10.0.0.1 }        # W-2: プレフィックス長がない
+      - { id: ge1, ipv4: 10.0.0.256/24 }   # W-2: 256 はアドレスとして範囲外
+      - { id: ge2, ipv4: 10.0.0.1/33 }     # W-2: IPv4 のプレフィックス長は 32 まで
+      - { id: ge3, ipv6: 192.0.2.1/24 }    # W-2: ipv6 の欄に IPv4 アドレス
+      - { id: ge4, ipv4: 192.0.2.1/24, ipv6: 2001:db8::1/64 }  # 警告なし: 正しい形式
 segments:
-  - { id: s, sites: [hq], ipv4: 10.0.10.0/24, ipv6: 2001:db8:10::/129 }  # W-2: IPv6 のプレフィックス長は 128 まで
+  - { id: s, areas: [hq], ipv4: 10.0.10.0/24, ipv6: 2001:db8:10::/129 }  # W-2: IPv6 のプレフィックス長は 128 まで

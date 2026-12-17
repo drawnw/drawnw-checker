@@ -1,12 +1,12 @@
 # expect: W-6
 # W-6 (チェッカー独自の警告): 解約済み (status: decommissioned) の回線を link から参照しない
 # links は現在ある物理的な接続を記録し、解約済みの回線は履歴として残すもの (ADR-0001 §1) なので矛盾する
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
-  - { id: rt, site: hq }
+  - { id: rt, area: hq }
 clouds:
   - { id: inet, name: Internet }
 circuits:

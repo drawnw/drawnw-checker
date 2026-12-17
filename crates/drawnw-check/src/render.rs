@@ -1,10 +1,10 @@
 //! Human-readable output in the style of rustc diagnostics.
 //!
 //! ```text
-//! error[R-1]: "osaka" is not defined in sites[].id
+//! error[R-1]: "osaka" is not defined in areas[].id
 //!   --> net.yaml:14:11
 //!    |
-//! 14 |     site: osaka
+//! 14 |     area: osaka
 //!    |           ^^^^^
 //! ```
 
@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn location_matches_the_shown_line() {
         // Lone `\r` line breaks: the error is on line 2.
-        let src = "drawnw: \"0.1\"\rnetwork: 1\r";
+        let src = "drawnw: \"0.2\"\rnetwork: 1\r";
         let out = report(&crate::check(src), src, "f", Lang::En, Style::default());
         assert!(out.contains("--> f:2:10"), "{out}");
         assert!(out.contains("2 | network: 1"), "{out}");

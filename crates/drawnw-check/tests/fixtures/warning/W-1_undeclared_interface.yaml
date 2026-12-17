@@ -1,17 +1,17 @@
 # expect: W-1
 # W-1 (チェッカー独自の警告): interfaces を宣言している機器で、端点の interface が宣言にない名前なら警告する
 # 仕様では宣言は不要なのでエラーにはしない。宣言している機器では、表記の揺れや書き間違いの可能性が高いため注意を促す
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
   - id: sw
-    site: hq
+    area: hq
     interfaces:
-      - { name: port1 }
-      - { name: port2 }
-  - { id: rt, site: hq }  # interfaces を宣言していない機器
+      - { id: port1 }
+      - { id: port2 }
+  - { id: rt, area: hq }  # interfaces を宣言していない機器
 links:
   - type: cable
     endpoints: [{ device: sw, interface: port1 }, { device: rt, interface: ge0 }]  # 警告なし: port1 は宣言済み、rt は宣言していないので ge0 は対象外

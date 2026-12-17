@@ -1,0 +1,7 @@
+# expect: SCHEMA
+# スキーマ: 接続先なしの端点は { none: true } のみ (false は書けない)
+drawnw: "0.2"
+network: { id: test }
+links:
+  - type: cable
+    endpoints: [{ device: d, interface: p1 }, { none: false }]  # SCHEMA: none は true のみ

@@ -3,7 +3,8 @@ import init, { check, parse, type Diagnostic } from "@drawnw/core";
 import type { DrawnwDocument, Endpoint } from "@drawnw/core/types";
 
 await init();
-const d: Diagnostic[] = check("drawnw: '0.1'").diagnostics;
-const doc = parse("drawnw: '0.1'").value as DrawnwDocument;
+const d: Diagnostic[] = check("drawnw: '0.2'").diagnostics;
+const doc = parse("drawnw: '0.2'").value as DrawnwDocument;
 const e: Endpoint = { unknown: true };
-console.log(d, doc.links?.[0]?.type, e);
+const n: Endpoint = { none: true };
+console.log(d, doc.links?.[0]?.type, e, n, doc.areas?.[0]?.parent);

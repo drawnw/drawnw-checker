@@ -29,16 +29,18 @@ pub mod rule {
     pub const R5: &str = "R-5";
     pub const R6: &str = "R-6";
     pub const R7: &str = "R-7";
+    pub const R8: &str = "R-8";
     pub const L1: &str = "L-1";
     pub const L2: &str = "L-2";
     pub const L3: &str = "L-3";
     pub const L4: &str = "L-4";
     pub const L5: &str = "L-5";
-    pub const L6: &str = "L-6";
     pub const F1: &str = "F-1";
     pub const F2: &str = "F-2";
+    pub const F3: &str = "F-3";
     pub const P1: &str = "P-1";
     pub const P2: &str = "P-2";
+    pub const A1: &str = "A-1";
     /// Warning: an endpoint names an interface that its device does not declare,
     /// although the device declares some interfaces (likely a typo or a naming mismatch).
     pub const W1: &str = "W-1";

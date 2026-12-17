@@ -1,11 +1,11 @@
 # expect: L-1
 # L-1: 2 つの端点が同じ機器の同じ IF であってはならない
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
-  - { id: d, site: hq }
+  - { id: d, area: hq }
 links:
   - type: cable
     endpoints: [{ device: d, interface: p1 }, { device: d, interface: p1 }]  # L-1: 両端が d の p1
