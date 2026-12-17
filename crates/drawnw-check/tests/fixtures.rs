@@ -130,7 +130,7 @@ fn file_name_prefix_matches_first_expected_rule() {
 
 #[test]
 fn human_output_points_at_the_value() {
-    let src = "drawnw: \"0.1\"\nnetwork: { name: t }\nsites:\n  - { id: hq, name: HQ }\ndevices:\n  - id: d\n    site: osaka\n";
+    let src = "drawnw: \"0.2\"\nnetwork: { id: t }\nareas:\n  - { id: hq, name: HQ }\ndevices:\n  - id: d\n    area: osaka\n";
     let out = render::report(
         &check(src),
         src,
@@ -140,12 +140,12 @@ fn human_output_points_at_the_value() {
     );
     assert_eq!(
         out,
-        "error[R-1]: \"osaka\" is not defined in sites[].id\n \
+        "error[R-1]: \"osaka\" is not defined in areas[].id\n \
          --> net.yaml:7:11\n  \
          |\n\
-         7 |     site: osaka\n  \
+         7 |     area: osaka\n  \
          |           ^^^^^\n  \
-         = /devices/0/site\n"
+         = /devices/0/area\n"
     );
     let ja = render::report(
         &check(src),
@@ -154,12 +154,12 @@ fn human_output_points_at_the_value() {
         Lang::Ja,
         render::Style::default(),
     );
-    assert!(ja.starts_with("error[R-1]: \"osaka\" は sites[].id に存在しません"));
+    assert!(ja.starts_with("error[R-1]: \"osaka\" は areas[].id に存在しません"));
 }
 
 #[test]
 fn unquoted_version_gets_a_hint() {
-    let report = check("drawnw: 0.1\nnetwork: { name: t }\n");
+    let report = check("drawnw: 0.2\nnetwork: { id: t }\n");
     assert_eq!(report.diagnostics.len(), 1);
     assert!(report.diagnostics[0]
         .message(Lang::En)
@@ -168,9 +168,9 @@ fn unquoted_version_gets_a_hint() {
 
 #[test]
 fn wide_characters_align_carets() {
-    let src = "drawnw: \"0.1\"\nnetwork: { name: t }\nsites:\n  - { id: 本社, name: 本社 }\ndevices:\n  - { id: d, site: 大阪 }\n";
+    let src = "drawnw: \"0.2\"\nnetwork: { id: t }\nareas:\n  - { id: 本社, name: 本社 }\ndevices:\n  - { id: d, area: 大阪 }\n";
     let out = render::report(&check(src), src, "f", Lang::En, render::Style::default());
-    // `  - { id: d, site: ` is 19 columns wide; 大阪 is 4 columns.
+    // `  - { id: d, area: ` is 19 columns wide; 大阪 is 4 columns.
     assert!(
         out.contains(&format!("| {}^^^^\n", " ".repeat(19))),
         "{out}"
@@ -179,6 +179,6 @@ fn wide_characters_align_carets() {
 
 #[test]
 fn bom_and_crlf_are_accepted() {
-    let src = "\u{feff}drawnw: \"0.1\"\r\nnetwork:\r\n  name: t\r\n";
+    let src = "\u{feff}drawnw: \"0.2\"\r\nnetwork:\r\n  id: t\r\n";
     assert!(check(src).diagnostics.is_empty());
 }

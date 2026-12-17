@@ -1,55 +1,62 @@
 # 仕様 (drawnw/spec の docs/reference.md) の例がそのまま通ること
-drawnw: "0.1"
+drawnw: "0.2"
 network:
+  id: sample
   name: サンプル社ネットワーク
 
-sites:
+areas:
   - id: hq
     name: 本社
+  - id: hq-1f
+    name: 本社 1F
+    parent: hq
+  - id: hq-3f
+    name: 本社 3F
+    parent: hq
   - id: br01
     name: 大阪支社
 
 devices:
   - id: hq-rt01
-    site: hq
+    area: hq-1f
     role: router
     interfaces:
-      - name: wan1
+      - id: wan1
         ipv4: 203.0.113.10/30
-      - name: lan1
+      - id: lan1
         ipv4: 10.0.10.1/24
         segments: [hq-staff]
   - id: hq-core01
-    site: hq
+    area: hq-1f
     role: l3switch
     interfaces:
-      - name: port1
+      - id: port1
         segments: [hq-staff]
-      - name: port47
+      - id: port47
         lag: lag1
         segments: [hq-staff, hq-guest]
-      - name: port48
+      - id: port48
         lag: lag1
         segments: [hq-staff, hq-guest]
-      - name: vlan10
+      - id: vlan10
         ipv4: 10.0.10.2/24
         mgmt: true
         segments: [hq-staff]
   - id: hq-floor01
-    site: hq
+    area: hq-3f
     role: l2switch
     interfaces:
-      - name: port1
+      - id: port1
         lag: lag1
         segments: [hq-staff, hq-guest]
-      - name: port2
+      - id: port2
         lag: lag1
         segments: [hq-staff, hq-guest]
   - id: br-rt01
-    site: br01
+    area: br01
     role: router
     interfaces:
-      - name: wan1
+      - id: wan1
         ipv4: 198.51.100.20/30
 
 clouds:
@@ -106,15 +113,21 @@ links:
       - { unknown: true }
     speed: 1G
     description: リンクアップ確認済み。接続先は調査中
+  - type: cable
+    endpoints:
+      - { device: hq-floor01, interface: port23 }
+      - { none: true }
+    media: UTP Cat6
+    description: ケーブルは挿さっているがリンクダウン。先は未配線の可能性
 
 segments:
   - id: hq-staff
-    sites: [hq]
+    areas: [hq]
     name: 社員用
     vlan: 10
     ipv4: 10.0.10.0/24
   - id: hq-guest
-    sites: [hq]
+    areas: [hq]
     name: 来客用
     vlan: 20
     ipv4: 10.0.20.0/24

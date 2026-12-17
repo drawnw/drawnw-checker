@@ -1,7 +1,8 @@
 //! Semantic constraints from `docs/spec.md`, plus the checker's own warnings (`W-*`).
 //!
 //! Policy: when a reference is broken (R-*), rules that depend on the referenced
-//! element (R-7, L-3, P-1, P-2, W-5, W-7) skip silently so one mistake does not cascade.
+//! element (R-7, P-1, P-2, W-5, W-7) skip silently so one mistake does not cascade.
+//! The same goes for an area hierarchy that is broken (R-8) or loops (A-1): R-7 needs it.
 
 use std::collections::HashMap;
 
@@ -56,6 +57,70 @@ fn index_ids<'d>(
     map
 }
 
+/// The area at `start` followed by all its ancestors (spec.md §6), or `None` when the
+/// chain is broken by an unknown parent (R-8) or loops (A-1).
+fn lineage<'d>(doc: &'d Doc, areas: &HashMap<&str, usize>, start: usize) -> Option<Vec<&'d str>> {
+    let mut out = Vec::new();
+    let mut i = start;
+    loop {
+        let area = &doc.areas[i];
+        out.push(area.id.as_str());
+        if out.len() > doc.areas.len() {
+            return None;
+        }
+        match &area.parent {
+            None => return Some(out),
+            Some(p) => i = *areas.get(p.as_str())?,
+        }
+    }
+}
+
+/// A-1: reports each loop of `parent` once, at its member with the smallest index.
+fn check_area_cycles(ctx: &mut Ctx, doc: &Doc, areas: &HashMap<&str, usize>) {
+    const UNSEEN: u8 = 0;
+    const ON_PATH: u8 = 1;
+    const DONE: u8 = 2;
+    let mut state = vec![UNSEEN; doc.areas.len()];
+    for start in 0..doc.areas.len() {
+        let mut path: Vec<usize> = Vec::new();
+        let mut i = start;
+        loop {
+            match state[i] {
+                DONE => break,
+                ON_PATH => {
+                    // The loop is path[pos..]; list it starting from its smallest index.
+                    let pos = path.iter().position(|&x| x == i).unwrap_or(0);
+                    let mut cycle = path[pos..].to_vec();
+                    let at = (0..cycle.len()).min_by_key(|&k| cycle[k]).unwrap_or(0);
+                    cycle.rotate_left(at);
+                    let first = cycle[0];
+                    cycle.push(first);
+                    let ids: Vec<&str> = cycle.iter().map(|&k| doc.areas[k].id.as_str()).collect();
+                    ctx.emit(
+                        rule::A1,
+                        format!("/areas/{first}/parent"),
+                        Msg::AreaCycle {
+                            area: doc.areas[first].id.clone(),
+                            cycle: ids.join(" → "),
+                        },
+                    );
+                    break;
+                }
+                _ => {}
+            }
+            state[i] = ON_PATH;
+            path.push(i);
+            match doc.areas[i].parent.as_deref().and_then(|p| areas.get(p)) {
+                Some(&j) => i = j,
+                None => break,
+            }
+        }
+        for k in path {
+            state[k] = DONE;
+        }
+    }
+}
+
 pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     let mut ctx = Ctx {
         spans,
@@ -64,7 +129,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     let ctx = &mut ctx;
 
     // ---- U-1 / index ----
-    let sites = index_ids(ctx, Kind::Sites, doc.sites.iter().map(|s| s.id.as_str()));
+    let areas = index_ids(ctx, Kind::Areas, doc.areas.iter().map(|a| a.id.as_str()));
     let devices = index_ids(
         ctx,
         Kind::Devices,
@@ -81,6 +146,23 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
         Kind::Segments,
         doc.segments.iter().map(|s| s.id.as_str()),
     );
+
+    // ---- areas: R-8, A-1 ----
+    for (ai, area) in doc.areas.iter().enumerate() {
+        if let Some(parent) = &area.parent {
+            if !areas.contains_key(parent.as_str()) {
+                ctx.emit(
+                    rule::R8,
+                    format!("/areas/{ai}/parent"),
+                    Msg::UnknownRef {
+                        kind: Kind::Areas,
+                        id: parent.clone(),
+                    },
+                );
+            }
+        }
+    }
+    check_area_cycles(ctx, doc, &areas);
 
     // ---- segments: R-2, W-2, W-4 ----
     // Network of each segment per family ([ipv4, ipv6]), used by W-5.
@@ -116,14 +198,14 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
         seg_nets.push(nets);
-        for (j, site) in seg.sites.iter().enumerate() {
-            if !sites.contains_key(site.as_str()) {
+        for (j, area) in seg.areas.iter().enumerate() {
+            if !areas.contains_key(area.as_str()) {
                 ctx.emit(
                     rule::R2,
-                    format!("/segments/{si}/sites/{j}"),
+                    format!("/segments/{si}/areas/{j}"),
                     Msg::UnknownRef {
-                        kind: Kind::Sites,
-                        id: site.clone(),
+                        kind: Kind::Areas,
+                        id: area.clone(),
                     },
                 );
             }
@@ -131,34 +213,39 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
     }
 
     // ---- devices: R-1, U-2, R-3, R-7, W-2, W-3, W-5 ----
-    // Interface name → index, per device. Built for U-2 and reused by W-1.
-    let mut iface_names: Vec<HashMap<&str, usize>> = Vec::with_capacity(doc.devices.len());
+    // Interface ID → index, per device. Built for U-2 and reused by W-1.
+    let mut iface_ids: Vec<HashMap<&str, usize>> = Vec::with_capacity(doc.devices.len());
     for (di, dev) in doc.devices.iter().enumerate() {
-        let site_known = sites.contains_key(dev.site.as_str());
-        if !site_known {
-            ctx.emit(
-                rule::R1,
-                format!("/devices/{di}/site"),
-                Msg::UnknownRef {
-                    kind: Kind::Sites,
-                    id: dev.site.clone(),
-                },
-            );
-        }
-        let mut names: HashMap<&str, usize> = HashMap::new();
+        // The device's area and its ancestors, for R-7. None when the area is unknown (R-1)
+        // or its hierarchy is broken (R-8 / A-1).
+        let area_lineage = match areas.get(dev.area.as_str()) {
+            Some(&a) => lineage(doc, &areas, a),
+            None => {
+                ctx.emit(
+                    rule::R1,
+                    format!("/devices/{di}/area"),
+                    Msg::UnknownRef {
+                        kind: Kind::Areas,
+                        id: dev.area.clone(),
+                    },
+                );
+                None
+            }
+        };
+        let mut ids: HashMap<&str, usize> = HashMap::new();
         for (ii, iface) in dev.interfaces.iter().enumerate() {
-            if let Some(&first_index) = names.get(iface.name.as_str()) {
+            if let Some(&first_index) = ids.get(iface.id.as_str()) {
                 ctx.emit(
                     rule::U2,
-                    format!("/devices/{di}/interfaces/{ii}/name"),
+                    format!("/devices/{di}/interfaces/{ii}/id"),
                     Msg::DuplicateInterface {
                         device: dev.id.clone(),
-                        name: iface.name.clone(),
+                        id: iface.id.clone(),
                         first_index,
                     },
                 );
             } else {
-                names.insert(&iface.name, ii);
+                ids.insert(&iface.id, ii);
             }
             // The interface's segments for W-5, looked up once for both families and only
             // when there is an address. None when one is unknown (R-3): the address may
@@ -235,21 +322,27 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             id: seg_id.clone(),
                         },
                     ),
-                    Some(&s) if site_known && !doc.segments[s].sites.contains(&dev.site) => ctx
-                        .emit(
-                            rule::R7,
-                            ptr,
-                            Msg::SegmentSiteMismatch {
-                                device: dev.id.clone(),
-                                site: dev.site.clone(),
-                                segment: seg_id.clone(),
-                            },
-                        ),
-                    Some(_) => {}
+                    Some(&s) => {
+                        let Some(lineage) = &area_lineage else {
+                            continue;
+                        };
+                        let seg_areas = &doc.segments[s].areas;
+                        if !seg_areas.iter().any(|a| lineage.contains(&a.as_str())) {
+                            ctx.emit(
+                                rule::R7,
+                                ptr,
+                                Msg::SegmentAreaMismatch {
+                                    device: dev.id.clone(),
+                                    area: dev.area.clone(),
+                                    segment: seg_id.clone(),
+                                },
+                            );
+                        }
+                    }
                 }
             }
         }
-        iface_names.push(names);
+        iface_ids.push(ids);
     }
 
     // ---- links ----
@@ -283,10 +376,10 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                             id: device.clone(),
                         },
                     ),
-                    // W-1: the spec allows undeclared interface names, but when a device
-                    // declares its interfaces, a name outside that list is most likely a typo.
+                    // W-1: the spec allows undeclared interface IDs, but when a device
+                    // declares its interfaces, an ID outside that list is most likely a typo.
                     Some(&di) => {
-                        let declared = &iface_names[di];
+                        let declared = &iface_ids[di];
                         if !declared.is_empty() && !declared.contains_key(interface.as_str()) {
                             ctx.warn(
                                 rule::W1,
@@ -311,28 +404,31 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
-        // L-1 (unknown/unknown is L-6's job)
-        if eps[0] == eps[1] && !matches!(eps[0], Endpoint::Unknown { .. }) {
+        // L-1 (unknown/unknown and none/none are L-5's job)
+        if eps[0] == eps[1] && !eps[0].is_placeholder() {
             ctx.emit(rule::L1, format!("{base}/endpoints/1"), Msg::SameEndpoints);
         }
 
-        // L-6: anything involving { unknown: true }
-        let is_unknown = |ep: &Endpoint| matches!(ep, Endpoint::Unknown { .. });
+        // L-5: anything involving { unknown: true } / { none: true }
         if ty != LinkType::Cable {
-            for (ei, _) in distinct.iter().enumerate().filter(|(_, ep)| is_unknown(ep)) {
-                ctx.emit(
-                    rule::L6,
-                    format!("{base}/endpoints/{ei}"),
-                    Msg::UnknownNotCable {
-                        link_type: ty.as_str().into(),
-                    },
-                );
+            for (ei, ep) in distinct.iter().enumerate() {
+                let link_type = ty.as_str().into();
+                let msg = match ep {
+                    Endpoint::Unknown { .. } => Msg::UnknownNotCable { link_type },
+                    Endpoint::None { .. } => Msg::NoneNotCable { link_type },
+                    _ => continue,
+                };
+                ctx.emit(rule::L5, format!("{base}/endpoints/{ei}"), msg);
             }
-        } else if eps.iter().all(is_unknown) {
-            ctx.emit(rule::L6, format!("{base}/endpoints"), Msg::UnknownBothSides);
+        } else if eps.iter().all(Endpoint::is_placeholder) {
+            ctx.emit(
+                rule::L5,
+                format!("{base}/endpoints"),
+                Msg::PlaceholderBothSides,
+            );
         }
 
-        // L-2 / L-4 / L-5: endpoint kinds per type. The same cloud on both sides is already
+        // L-2 / L-3 / L-4: endpoint kinds per type. The same cloud on both sides is already
         // L-1; report it once.
         let clouds_at: Vec<usize> = if eps[0] == eps[1] {
             Vec::new()
@@ -354,7 +450,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             LinkType::Wireless => {
                 for &ei in &clouds_at {
                     ctx.emit(
-                        rule::L4,
+                        rule::L3,
                         format!("{base}/endpoints/{ei}"),
                         Msg::CloudInWireless,
                     );
@@ -363,7 +459,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             LinkType::Carrier => {
                 if clouds_at.len() == eps.len() {
                     ctx.emit(
-                        rule::L5,
+                        rule::L4,
                         format!("{base}/endpoints"),
                         Msg::CarrierWithoutDevice,
                     );
@@ -371,8 +467,8 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             }
         }
 
-        // L-3 / W-7: cables between two known devices. Skipped when a device is unknown
-        // (R-4) so that one mistake does not cascade.
+        // W-7: a cable between two ports of one known device (the same port is L-1).
+        // Skipped when the device is unknown (R-4) so that one mistake does not cascade.
         if ty == LinkType::Cable {
             if let (
                 Endpoint::Device {
@@ -385,33 +481,12 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                 },
             ) = (&eps[0], &eps[1])
             {
-                if let (Some(&x), Some(&y)) = (devices.get(a.as_str()), devices.get(b.as_str())) {
-                    let (da, db) = (&doc.devices[x], &doc.devices[y]);
-                    if a == b {
-                        // W-7: two ports of one device (the same port is L-1)
-                        if ai != bi {
-                            ctx.warn(
-                                rule::W7,
-                                format!("{base}/endpoints/1/device"),
-                                Msg::CableSameDevice { device: a.clone() },
-                            );
-                        }
-                    } else if da.site != db.site
-                        // L-3 is also skipped when a device's site is unknown (R-1).
-                        && sites.contains_key(da.site.as_str())
-                        && sites.contains_key(db.site.as_str())
-                    {
-                        ctx.emit(
-                            rule::L3,
-                            format!("{base}/endpoints/1/device"),
-                            Msg::CableSiteMismatch {
-                                a_device: da.id.clone(),
-                                a_site: da.site.clone(),
-                                b_device: db.id.clone(),
-                                b_site: db.site.clone(),
-                            },
-                        );
-                    }
+                if a == b && ai != bi && devices.contains_key(a.as_str()) {
+                    ctx.warn(
+                        rule::W7,
+                        format!("{base}/endpoints/1/device"),
+                        Msg::CableSameDevice { device: a.clone() },
+                    );
                 }
             }
         }
@@ -482,6 +557,14 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                     );
                 }
             }
+        }
+
+        // F-3 (on other types, speed is already F-2 and the endpoint L-5)
+        if ty == LinkType::Cable
+            && link.speed.is_some()
+            && eps.iter().any(|ep| matches!(ep, Endpoint::None { .. }))
+        {
+            ctx.emit(rule::F3, format!("{base}/speed"), Msg::SpeedWithNone);
         }
 
         // P-1 (wireless is exempt; same-link reuse is L-1's job, unknown devices R-4's)

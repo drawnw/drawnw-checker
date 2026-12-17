@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 pub struct Doc {
     #[serde(default)]
-    pub sites: Vec<Site>,
+    pub areas: Vec<Area>,
     #[serde(default)]
     pub devices: Vec<Device>,
     #[serde(default)]
@@ -22,21 +22,22 @@ pub struct Doc {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Site {
+pub struct Area {
     pub id: String,
+    pub parent: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Device {
     pub id: String,
-    pub site: String,
+    pub area: String,
     #[serde(default)]
     pub interfaces: Vec<Interface>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Interface {
-    pub name: String,
+    pub id: String,
     pub ipv4: Option<String>,
     pub ipv6: Option<String>,
     #[serde(default)]
@@ -57,7 +58,7 @@ pub struct Circuit {
 #[derive(Debug, Deserialize)]
 pub struct Segment {
     pub id: String,
-    pub sites: Vec<String>,
+    pub areas: Vec<String>,
     pub ipv4: Option<String>,
     pub ipv6: Option<String>,
 }
@@ -98,4 +99,12 @@ pub enum Endpoint {
     Device { device: String, interface: String },
     Cloud { cloud: String },
     Unknown { unknown: bool },
+    None { none: bool },
+}
+
+impl Endpoint {
+    /// `{ unknown: true }` or `{ none: true }`: an endpoint that names no peer (L-5).
+    pub fn is_placeholder(&self) -> bool {
+        matches!(self, Endpoint::Unknown { .. } | Endpoint::None { .. })
+    }
 }

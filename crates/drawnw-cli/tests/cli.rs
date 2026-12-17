@@ -40,10 +40,10 @@ fn warnings_are_shown_but_exit_code_stays_0() {
 
 #[test]
 fn exit_code_1_for_violations_and_no_color_when_piped() {
-    let f = fixture("invalid/R-1_unknown_site.yaml");
+    let f = fixture("invalid/R-1_unknown_area.yaml");
     let (code, stdout, _) = run(&["--lang".as_ref(), "ja".as_ref(), f.as_os_str()]);
     assert_eq!(code, 1);
-    assert!(stdout.contains("error[R-1]: \"osaka\" は sites[].id に存在しません"));
+    assert!(stdout.contains("error[R-1]: \"osaka\" は areas[].id に存在しません"));
     assert!(!stdout.contains('\x1b'));
 }
 
@@ -86,7 +86,7 @@ fn stdin_can_be_given_only_once() {
 
 #[test]
 fn print_schema_cannot_be_combined_with_files() {
-    let f = fixture("invalid/R-1_unknown_site.yaml");
+    let f = fixture("invalid/R-1_unknown_area.yaml");
     let (code, stdout, _) = run(&["--print-schema".as_ref(), f.as_os_str()]);
     assert_eq!(code, 2);
     assert!(stdout.is_empty());

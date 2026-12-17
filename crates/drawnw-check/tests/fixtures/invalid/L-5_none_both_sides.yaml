@@ -1,0 +1,7 @@
+# expect: L-5
+# L-5: cable でも、両方の端点を接続先なしにはできない (L-1 の同一端点としては報告しない)
+drawnw: "0.2"
+network: { id: test }
+links:
+  - type: cable
+    endpoints: [{ none: true }, { none: true }]  # L-5: 両端とも接続先なし

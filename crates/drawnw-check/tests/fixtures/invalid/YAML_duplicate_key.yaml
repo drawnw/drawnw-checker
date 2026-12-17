@@ -1,8 +1,8 @@
 # expect: YAML
 # YAML: 同じマッピングの中でキーが重複していたら、YAML のエラーとして報告する
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - id: hq
     name: HQ
     name: Head office  # YAML: name が重複

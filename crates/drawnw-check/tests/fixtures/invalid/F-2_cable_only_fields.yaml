@@ -1,13 +1,13 @@
 # expect: F-2, F-2, F-2, F-2
 # F-2: label / speed / media は cable でのみ指定できる。項目ごとに 1 件ずつ報告する
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
   - { id: br, name: Branch }
 devices:
-  - { id: a, site: hq }
-  - { id: b, site: br }
+  - { id: a, area: hq }
+  - { id: b, area: br }
 clouds:
   - { id: inet, name: Internet }
 circuits:

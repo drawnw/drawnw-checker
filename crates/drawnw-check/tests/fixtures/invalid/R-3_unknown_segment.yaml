@@ -1,11 +1,11 @@
 # expect: R-3
 # R-3: IF の segments[] は segments[].id に存在しなければならない
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
   - id: d
-    site: hq
+    area: hq
     interfaces:
-      - { name: p1, segments: [nope] }  # R-3: セグメント nope は存在しない
+      - { id: p1, segments: [nope] }  # R-3: セグメント nope は存在しない

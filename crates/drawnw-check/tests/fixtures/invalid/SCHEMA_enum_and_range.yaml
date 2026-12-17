@@ -1,13 +1,13 @@
 # expect: SCHEMA, SCHEMA, SCHEMA
 # スキーマ: 列挙値にない値と、範囲外の数値を報告する
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
-  - { id: d, site: hq, role: switch }  # SCHEMA: role の値 switch は列挙値にない
+  - { id: d, area: hq, role: switch }  # SCHEMA: role の値 switch は列挙値にない
 links:
   - type: fiber  # SCHEMA: type の値 fiber は列挙値にない
     endpoints: [{ unknown: true }, { device: d, interface: p1 }]
 segments:
-  - { id: s, sites: [hq], vlan: 4095 }  # SCHEMA: vlan は 4094 まで
+  - { id: s, areas: [hq], vlan: 4095 }  # SCHEMA: vlan は 4094 まで

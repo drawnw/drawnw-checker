@@ -1,11 +1,11 @@
 # expect: R-6
 # R-6: links[].circuit は circuits[].id に存在しなければならない
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
-  - { id: d, site: hq }
+  - { id: d, area: hq }
 clouds:
   - { id: inet, name: Internet }
 links:

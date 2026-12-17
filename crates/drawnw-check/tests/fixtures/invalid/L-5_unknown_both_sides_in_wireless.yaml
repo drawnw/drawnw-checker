@@ -1,0 +1,8 @@
+# expect: L-5
+# wireless の両端が接続先不明のときは、L-5 を 1 件だけ報告する
+# 同じ端点 ({ unknown: true }) を 2 回書いても誤りは 1 つなので、端点ごとに重ねて報告しないため
+drawnw: "0.2"
+network: { id: test }
+links:
+  - type: wireless
+    endpoints: [{ unknown: true }, { unknown: true }]  # L-5: wireless に接続先不明の端点 (1 件だけ)

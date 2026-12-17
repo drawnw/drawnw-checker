@@ -1,9 +1,9 @@
 # expect: SCHEMA, SCHEMA
 # スキーマ: 定義されていないプロパティを報告する (トップレベルと、要素の中の両方)
-drawnw: "0.1"
-network: { name: test }
-sites:
+drawnw: "0.2"
+network: { id: test }
+areas:
   - { id: hq, name: HQ }
 devices:
-  - { id: d, site: hq, mgmt_ipv4: 10.0.0.1 }  # SCHEMA: 機器に mgmt_ipv4 というプロパティはない
+  - { id: d, area: hq, mgmt_ipv4: 10.0.0.1 }  # SCHEMA: 機器に mgmt_ipv4 というプロパティはない
 views: []  # SCHEMA: トップレベルに views というプロパティはない

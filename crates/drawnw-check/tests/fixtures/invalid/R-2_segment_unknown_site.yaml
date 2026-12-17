@@ -1,8 +1,0 @@
-# expect: R-2
-# R-2: segments[].sites[] は sites[].id に存在しなければならない
-drawnw: "0.1"
-network: { name: test }
-sites:
-  - { id: hq, name: HQ }
-segments:
-  - { id: s, sites: [osaka] }  # R-2: サイト osaka は存在しない

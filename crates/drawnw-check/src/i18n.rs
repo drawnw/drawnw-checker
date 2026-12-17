@@ -24,7 +24,7 @@ impl Lang {
 /// Top-level collections of a drawnw file that can be referenced by ID.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    Sites,
+    Areas,
     Devices,
     Clouds,
     Circuits,
@@ -34,7 +34,7 @@ pub enum Kind {
 impl Kind {
     pub fn key(self) -> &'static str {
         match self {
-            Kind::Sites => "sites",
+            Kind::Areas => "areas",
             Kind::Devices => "devices",
             Kind::Clouds => "clouds",
             Kind::Circuits => "circuits",
@@ -121,32 +121,36 @@ pub enum Msg {
     },
     DuplicateInterface {
         device: String,
-        name: String,
+        id: String,
         first_index: usize,
     },
     UnknownRef {
         kind: Kind,
         id: String,
     },
-    SegmentSiteMismatch {
+    SegmentAreaMismatch {
         device: String,
-        site: String,
+        area: String,
         segment: String,
+    },
+    /// A-1: following `parent` from `area` comes back to it. `cycle` is preformatted (`a → b → a`).
+    AreaCycle {
+        area: String,
+        cycle: String,
     },
     SameEndpoints,
     CloudInCable,
-    CableSiteMismatch {
-        a_device: String,
-        a_site: String,
-        b_device: String,
-        b_site: String,
-    },
     CloudInWireless,
     CarrierWithoutDevice,
     UnknownNotCable {
         link_type: String,
     },
-    UnknownBothSides,
+    NoneNotCable {
+        link_type: String,
+    },
+    /// Both endpoints are `{ unknown: true }` / `{ none: true }` (in any combination).
+    PlaceholderBothSides,
+    SpeedWithNone,
     CarrierMissingCircuit,
     CircuitNotAllowed {
         link_type: String,
@@ -321,11 +325,11 @@ impl Msg {
             (AboveMaximum { limit }, En) => write!(s, "must be less than or equal to {limit}"),
             (BadEndpoint, Ja) => write!(
                 s,
-                "端点は {{ device, interface }} / {{ cloud }} / {{ unknown: true }} のいずれか 1 つの形で書いてください"
+                "端点は {{ device, interface }} / {{ cloud }} / {{ unknown: true }} / {{ none: true }} のいずれか 1 つの形で書いてください"
             ),
             (BadEndpoint, En) => write!(
                 s,
-                "an endpoint must be exactly one of {{ device, interface }}, {{ cloud }} or {{ unknown: true }}"
+                "an endpoint must be exactly one of {{ device, interface }}, {{ cloud }}, {{ unknown: true }} or {{ none: true }}"
             ),
             (SchemaOther { detail }, Ja) => write!(s, "スキーマ違反: {detail}"),
             (SchemaOther { detail }, En) => write!(s, "schema violation: {detail}"),
@@ -340,13 +344,13 @@ impl Msg {
                 "duplicate {k}[].id \"{id}\" (first defined at {k}[{first_index}])",
                 k = kind.key()
             ),
-            (DuplicateInterface { device, name, first_index }, Ja) => write!(
+            (DuplicateInterface { device, id, first_index }, Ja) => write!(
                 s,
-                "機器 \"{device}\" の IF 名 \"{name}\" が重複しています (interfaces[{first_index}] で定義済み)"
+                "機器 \"{device}\" の IF の id \"{id}\" が重複しています (interfaces[{first_index}] で定義済み)"
             ),
-            (DuplicateInterface { device, name, first_index }, En) => write!(
+            (DuplicateInterface { device, id, first_index }, En) => write!(
                 s,
-                "duplicate interface name \"{name}\" on device \"{device}\" (first defined at interfaces[{first_index}])"
+                "duplicate interface id \"{id}\" on device \"{device}\" (first defined at interfaces[{first_index}])"
             ),
             (UnknownRef { kind, id }, Ja) => {
                 write!(s, "\"{id}\" は {}[].id に存在しません", kind.key())
@@ -354,13 +358,21 @@ impl Msg {
             (UnknownRef { kind, id }, En) => {
                 write!(s, "\"{id}\" is not defined in {}[].id", kind.key())
             }
-            (SegmentSiteMismatch { device, site, segment }, Ja) => write!(
+            (SegmentAreaMismatch { device, area, segment }, Ja) => write!(
                 s,
-                "機器 \"{device}\" の拠点 \"{site}\" が、セグメント \"{segment}\" の sites に含まれていません"
+                "機器 \"{device}\" のエリア \"{area}\" もその祖先も、セグメント \"{segment}\" の areas に含まれていません"
             ),
-            (SegmentSiteMismatch { device, site, segment }, En) => write!(
+            (SegmentAreaMismatch { device, area, segment }, En) => write!(
                 s,
-                "site \"{site}\" of device \"{device}\" is not listed in sites of segment \"{segment}\""
+                "neither area \"{area}\" of device \"{device}\" nor any of its ancestors is listed in areas of segment \"{segment}\""
+            ),
+            (AreaCycle { area, cycle }, Ja) => write!(
+                s,
+                "エリア \"{area}\" の parent をたどると自分自身に戻ります ({cycle})"
+            ),
+            (AreaCycle { area, cycle }, En) => write!(
+                s,
+                "following parent from area \"{area}\" leads back to itself ({cycle})"
             ),
             (SameEndpoints, Ja) => write!(s, "2 つの端点が同一です"),
             (SameEndpoints, En) => write!(s, "both endpoints are identical"),
@@ -371,14 +383,6 @@ impl Msg {
             (CloudInCable, En) => write!(
                 s,
                 "cable endpoints must be device interfaces (clouds are only allowed on carrier links)"
-            ),
-            (CableSiteMismatch { a_device, a_site, b_device, b_site }, Ja) => write!(
-                s,
-                "cable の両端の機器は同じ拠点になければなりません: \"{a_device}\" は \"{a_site}\"、\"{b_device}\" は \"{b_site}\""
-            ),
-            (CableSiteMismatch { a_device, a_site, b_device, b_site }, En) => write!(
-                s,
-                "both ends of a cable must be at the same site: \"{a_device}\" is at \"{a_site}\", \"{b_device}\" is at \"{b_site}\""
             ),
             (CloudInWireless, Ja) => {
                 write!(s, "wireless の端点は両側とも機器の IF でなければなりません")
@@ -400,8 +404,30 @@ impl Msg {
                 s,
                 "{{ unknown: true }} endpoints are only allowed on cable links, not on {link_type}"
             ),
-            (UnknownBothSides, Ja) => write!(s, "両方の端点を接続先不明にすることはできません"),
-            (UnknownBothSides, En) => write!(s, "only one endpoint may be {{ unknown: true }}"),
+            (NoneNotCable { link_type }, Ja) => write!(
+                s,
+                "接続先なしの端点 {{ none: true }} は cable でのみ使えます ({link_type} には使えません)"
+            ),
+            (NoneNotCable { link_type }, En) => write!(
+                s,
+                "{{ none: true }} endpoints are only allowed on cable links, not on {link_type}"
+            ),
+            (PlaceholderBothSides, Ja) => write!(
+                s,
+                "両方の端点を接続先不明 {{ unknown: true }} / 接続先なし {{ none: true }} にすることはできません (片側のみ)"
+            ),
+            (PlaceholderBothSides, En) => write!(
+                s,
+                "only one endpoint may be {{ unknown: true }} or {{ none: true }}"
+            ),
+            (SpeedWithNone, Ja) => write!(
+                s,
+                "接続先なしの端点 {{ none: true }} を含む link には speed を指定できません (リンクが確立していないため速度は観測できません)"
+            ),
+            (SpeedWithNone, En) => write!(
+                s,
+                "speed is not allowed on a link with a {{ none: true }} endpoint (no link is established, so no speed can be observed)"
+            ),
             (CarrierMissingCircuit, Ja) => write!(s, "carrier には circuit が必須です"),
             (CarrierMissingCircuit, En) => write!(s, "carrier links require a circuit"),
             (CircuitNotAllowed { link_type }, Ja) => {
