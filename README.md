@@ -1,8 +1,15 @@
 # drawnw-core
 
-[drawnw](https://github.com/drawnw/spec) ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
-`docs/spec.md` の制約による整合性チェックで検査するツール。
-Windows / macOS / Linux のネイティブ CLI、WASI、ブラウザ (wasm-bindgen) で動く。
+[drawnw](https://github.com/drawnw/spec) ファイルを扱う処理 (読み込み・検査) の実装。
+drawnw を扱うツールや各言語の SDK は、ここの実装をバインディング経由で使い、仕様の解釈を 1 か所に揃える。
+
+現在提供しているもの:
+
+- **drawnw-check**: drawnw ファイルが仕様を満たしているかを、スキーマ (`schema/drawnw.schema.yaml`) による検証と、
+  `docs/spec.md` の制約による整合性チェックで検査する。
+  Windows / macOS / Linux のネイティブ CLI、WASI、ブラウザ / Node.js (wasm-bindgen) で動く
+
+旧リポジトリ名は `drawnw-checker` (GitHub 上の旧 URL はこのリポジトリへリダイレクトされる)。
 
 ## 使い方 (CLI)
 
@@ -59,15 +66,15 @@ error[R-1]: "osaka" は sites[].id に存在しません
 | W-6 | link が解約済み (`status: decommissioned`) の回線を参照している |
 | W-7 | cable が同じ機器の異なる IF 同士を結んでいる (同じ IF 同士は L-1) |
 
-## ブラウザ / Node.js から使う
+## ブラウザ / Node.js から使う (npm: `@drawnw/core`)
 
 ```console
-$ cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release
-$ wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+$ npm install @drawnw/core
 ```
 
 ```js
-import init, { check, checkText, schema } from "./pkg/drawnw_wasm.js";
+// ブラウザ / バンドラ (Vite など): 最初に init() で .wasm を読み込む
+import init, { check, checkText, parse, schema } from "@drawnw/core";
 await init();
 
 const result = check(yamlText, navigator.language); // { ok, errorCount, warningCount, diagnostics: [...] }
@@ -75,14 +82,68 @@ for (const d of result.diagnostics) {
   console.log(d.rule, d.span?.start.line, d.message);
 }
 console.log(checkText(yamlText, "network.yaml", "ja")); // CLI と同じ表示
+
+// エディタなどに読み込むとき (スキーマは検証しない)
+const parsed = parse(yamlText, "ja"); // { ok, value, hasComments, diagnostics: [...] }
 ```
 
-TypeScript の型定義 (`CheckResult` / `Diagnostic`) は `pkg/drawnw_wasm.d.ts` に出力される。
+```js
+// Node.js: init() は不要 (import でも require でもよい)
+import { check } from "@drawnw/core";
+```
+
+| 関数 | 内容 |
+|---|---|
+| `check(src, lang?)` | 検査する。`{ ok, errorCount, warningCount, diagnostics }` |
+| `checkText(src, fileName?, lang?)` | 検査して、CLI と同じ表示の文字列を返す (色なし) |
+| `parse(src, lang?)` | YAML として読み、JSON 値を返す。スキーマは検証しないので、違反を含む内容もそのまま返る。`{ ok, value, hasComments, diagnostics }` (YAML として読めなければ `ok: false`、`value: null`) |
+| `schema()` | 埋め込みのスキーマ (JSON) |
+| `version()` | このパッケージのバージョン |
+
+`parse` の値は `check` と同じ規則 (YAML 1.2 core schema) で読む。`hasComments` は YAML にコメントが 1 つでもあれば `true`。
+
+TypeScript の型:
+
+- 関数の引数・戻り値 (`CheckResult` / `ParseResult` / `Diagnostic`) は `@drawnw/core` から
+- drawnw の内容 (`DrawnwDocument` / `Device` / `Link` / `Endpoint` など) は `@drawnw/core/types` から。スキーマから生成している
+
+```ts
+import type { DrawnwDocument } from "@drawnw/core/types";
+const doc = parse(yamlText).value as DrawnwDocument; // スキーマ違反があっても値は返るので、型は目安
+```
+
+パッケージの中身は `bindings/ts/` にある (wasm-bindgen の `nodejs` 版と `web` 版を、`exports` の `node` 条件で振り分ける)。
+
+```console
+$ cd bindings/ts
+$ npm ci
+$ npm run build   # cargo build (wasm32) → wasm-bindgen → dist/。wasm-bindgen-cli は Cargo.lock と同じバージョンが必要
+$ npm test        # Node.js 版・web 版のテストと、型の解決 (nodenext / bundler) の確認
+```
+
+`.wasm` のサイズ (0.1.0 時点。`npm run build` の最後に表示される):
+
+| | サイズ |
+|---|---|
+| そのまま | 3,556 KiB |
+| gzip (レベル 9) | 1,063 KiB |
+| brotli (品質 11) | 761 KiB |
+| 参考: `wasm-opt -Oz` 後 | 2,423 KiB (gzip 881 KiB / brotli 620 KiB) |
+
+`wasm-opt` はまだビルドに入れていない (binaryen が必要になるため)。
+
+### 公開
+
+`v0.1.0` のようなタグを push すると、`.github/workflows/release.yml` がビルド・テストして npm に公開し、
+同じ tarball を GitHub Release に添付する。npm の Trusted Publishing を使うので、npm のトークンは GitHub に置かない。
+
+- 公開前に、`bindings/ts/package.json` と Cargo ワークスペース (`Cargo.toml`) のバージョンを揃えて上げる
+  (`npm run check:version` が確かめる。タグとも一致しないと公開しない)
 
 ## WASI
 
 ```console
-$ cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+$ cargo build -p drawnw-cli --target wasm32-wasip1 --profile wasm-release
 $ wasmtime run --dir . target/wasm32-wasip1/wasm-release/drawnw-check.wasm network.yaml
 ```
 
@@ -90,12 +151,14 @@ $ wasmtime run --dir . target/wasm32-wasip1/wasm-release/drawnw-check.wasm netwo
 
 | クレート | 内容 |
 |---|---|
-| `crates/drawnw-core` | 検査本体。I/O を持たない (`check(&str) -> Report`) |
-| `crates/drawnw-cli` | CLI (`drawnw-check`) |
+| `crates/drawnw-syntax` | YAML の読み込み。YAML 1.2 core schema で値を作り、JSON Pointer → 位置の対応表を持つ。I/O を持たない |
+| `crates/drawnw-check` | 検査本体 (スキーマ・整合性チェック・警告・メッセージ)。I/O を持たない (`check(&str) -> Report`) |
+| `crates/drawnw` | 窓口。`drawnw::syntax` と `drawnw::check` として上の 2 つを再公開する。バインディングはここに依存する |
+| `crates/drawnw-cli` | CLI (コマンド名 `drawnw-check`) |
 | `crates/drawnw-wasm` | wasm-bindgen のバインディング |
 
-スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule として `crates/drawnw-core/spec/` に置き、
-`spec/schema/drawnw.schema.yaml` をビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。
+スキーマは [drawnw/spec](https://github.com/drawnw/spec) を git submodule としてリポジトリ直下の `spec/` に置き、
+`spec/schema/drawnw.schema.yaml` を `drawnw-check` のビルド時に埋め込んでいる。使うコミットは submodule の参照で固定する。
 
 ## 開発
 
@@ -108,12 +171,19 @@ $ cargo test --workspace
 スキーマを更新するときは submodule を進めてコミットする。
 
 ```console
-$ git -C crates/drawnw-core/spec fetch
-$ git -C crates/drawnw-core/spec checkout <コミット>
-$ git add crates/drawnw-core/spec
+$ git -C spec fetch
+$ git -C spec checkout <コミット>
+$ git add spec
 ```
 
-テスト用のファイルは `crates/drawnw-core/tests/fixtures/` にある。
+スキーマを更新したら、TypeScript の型 (`bindings/ts/types/drawnw.d.ts`) も生成し直してコミットする
+(CI は型が最新でないと失敗する)。
+
+```console
+$ cd bindings/ts && npm ci && npm run gen:types
+```
+
+テスト用のファイルは `crates/drawnw-check/tests/fixtures/` にある。
 
 - `valid/`: エラーがないこと (警告は出てもよい)
 - `invalid/`: 1 行目の `# expect: R-1, ...` と、報告されたルール ID の一覧が一致すること

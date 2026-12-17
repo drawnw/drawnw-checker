@@ -1,6 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/drawnw-core", "crates/drawnw-cli", "crates/drawnw-wasm"]
+members = [
+    "crates/drawnw-syntax",
+    "crates/drawnw-check",
+    "crates/drawnw",
+    "crates/drawnw-cli",
+    "crates/drawnw-wasm",
+]
 
 [workspace.package]
 version = "0.1.0"

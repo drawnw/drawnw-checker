@@ -2,22 +2,22 @@
 
 use std::sync::OnceLock;
 
+use drawnw_syntax::{escape, SpanMap};
 use jsonschema::error::{TypeKind, ValidationErrorKind};
 use jsonschema::Validator;
 use serde_json::Value;
 
 use crate::diag::{rule, Diagnostic};
 use crate::i18n::Msg;
-use crate::yaml::{self, escape, SpanMap};
 
 /// The drawnw JSON Schema (YAML notation), from the `drawnw/spec` submodule.
-pub const SCHEMA_YAML: &str = include_str!("../spec/schema/drawnw.schema.yaml");
+pub const SCHEMA_YAML: &str = include_str!("../../../spec/schema/drawnw.schema.yaml");
 
 /// The schema as a JSON value.
 pub fn schema_json() -> &'static Value {
     static SCHEMA: OnceLock<Value> = OnceLock::new();
     SCHEMA.get_or_init(|| {
-        yaml::load(SCHEMA_YAML)
+        drawnw_syntax::load(SCHEMA_YAML)
             .unwrap_or_else(|_| panic!("embedded schema is not valid YAML"))
             .value
     })

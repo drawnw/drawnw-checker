@@ -1,4 +1,4 @@
-//! `drawnw-check` — command-line front end for drawnw-core.
+//! `drawnw-check` — command-line front end for the drawnw checker.
 //!
 //! Exit codes: 0 = no problems, 1 = violations found, 2 = I/O or usage error.
 
@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, ValueEnum};
-use drawnw_core::{check, render, Lang, RenderedDiagnostic};
+use drawnw::check::{check, render, Lang, RenderedDiagnostic};
 use serde::Serialize;
 
 #[derive(Parser)]
@@ -129,7 +129,8 @@ fn main() -> ExitCode {
     let lang = resolve_lang(cli.lang);
 
     if cli.print_schema {
-        let json = serde_json::to_string_pretty(drawnw_core::schema_json()).expect("serializable");
+        let json =
+            serde_json::to_string_pretty(drawnw::check::schema_json()).expect("serializable");
         println!("{json}");
         return ExitCode::SUCCESS;
     }

@@ -3,7 +3,7 @@ use std::process::Command;
 
 fn fixture(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../drawnw-core/tests/fixtures")
+        .join("../drawnw-check/tests/fixtures")
         .join(rel)
 }
 

@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use saphyr_parser::{Event, Parser, ScalarStyle, ScanError, Span as YSpan, StrInput, Tag};
 use serde_json::{Map, Number, Value};
 
-use crate::diag::{rule, Diagnostic, Pos, Span};
-use crate::i18n::Msg;
+use crate::error::{SyntaxError, SyntaxErrorKind as K};
+use crate::span::{Pos, Span};
 
 /// Upper bound on the total number of nodes produced by expanding aliases.
 pub const MAX_ALIAS_NODES: usize = 100_000;
@@ -71,52 +71,72 @@ fn conv_span(s: YSpan) -> Span {
     }
 }
 
-fn scan_error(e: &ScanError) -> Diagnostic {
+fn scan_error(e: &ScanError) -> SyntaxError {
     let m = e.marker();
     let pos = Pos {
         line: m.line(),
         column: m.col() + 1,
     };
-    let mut d = Diagnostic::error(
-        rule::YAML,
-        "",
-        Msg::YamlSyntax {
+    SyntaxError {
+        kind: K::Syntax {
             info: e.info().to_string(),
         },
-    );
-    d.span = Some(Span {
-        start: pos,
-        end: pos,
-    });
-    d
+        pointer: String::new(),
+        span: Some(Span {
+            start: pos,
+            end: pos,
+        }),
+    }
 }
 
-fn err_at(span: YSpan, ptr: &str, msg: Msg) -> Diagnostic {
-    let mut d = Diagnostic::error(rule::YAML, ptr, msg);
-    d.span = Some(conv_span(span));
-    d
+fn err_at(span: YSpan, ptr: &str, kind: K) -> SyntaxError {
+    SyntaxError {
+        kind,
+        pointer: ptr.to_string(),
+        span: Some(conv_span(span)),
+    }
 }
 
 /// Loads a single-document YAML string.
-pub fn load(src: &str) -> Result<Loaded, Vec<Diagnostic>> {
+pub fn load(src: &str) -> Result<Loaded, Vec<SyntaxError>> {
+    load_with_scalars(src).map(|(loaded, _)| loaded)
+}
+
+/// Like [`load`], but also returns where every scalar (keys included) is written.
+pub(crate) fn load_with_scalars(src: &str) -> Result<(Loaded, Vec<ScalarRange>), Vec<SyntaxError>> {
     let mut b = Builder {
         parser: Parser::new_from_str(src),
         anchors: HashMap::new(),
         alias_nodes: 0,
         spans: SpanMap::default(),
+        scalars: Vec::new(),
         errors: Vec::new(),
     };
     match b.document() {
-        Ok(value) if b.errors.is_empty() => Ok(Loaded {
-            value,
-            spans: b.spans,
-        }),
+        Ok(value) if b.errors.is_empty() => Ok((
+            Loaded {
+                value,
+                spans: b.spans,
+            },
+            b.scalars,
+        )),
         Ok(_) => Err(b.errors),
         Err(fatal) => {
             b.errors.push(*fatal);
             Err(b.errors)
         }
     }
+}
+
+/// Where a scalar is written, as character indices into the source, as reported by the parser.
+///
+/// For quoted scalars the parser's end may extend past the closing quote (over trailing
+/// whitespace and comments), so only `start` is reliable for them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ScalarRange {
+    pub start: usize,
+    pub end: usize,
+    pub style: ScalarStyle,
 }
 
 struct Builder<'a> {
@@ -126,24 +146,35 @@ struct Builder<'a> {
     /// Nodes produced by alias expansion so far, capped at [`MAX_ALIAS_NODES`].
     alias_nodes: usize,
     spans: SpanMap,
+    /// Every scalar event seen, keys and discarded nodes included.
+    scalars: Vec<ScalarRange>,
     /// Non-fatal errors; loading continues so that several can be reported at once.
-    errors: Vec<Diagnostic>,
+    errors: Vec<SyntaxError>,
 }
 
-type Fatal = Box<Diagnostic>;
+type Fatal = Box<SyntaxError>;
 
 impl<'a> Builder<'a> {
     fn next(&mut self) -> Result<(Event<'a>, YSpan), Fatal> {
         match self.parser.next_event() {
-            Some(Ok(ev)) => Ok(ev),
+            Some(Ok(ev)) => {
+                if let (Event::Scalar(_, style, ..), span) = &ev {
+                    self.scalars.push(ScalarRange {
+                        start: span.start.index(),
+                        end: span.end.index(),
+                        style: *style,
+                    });
+                }
+                Ok(ev)
+            }
             Some(Err(e)) => Err(Box::new(scan_error(&e))),
-            None => Err(Box::new(Diagnostic::error(
-                rule::YAML,
-                "",
-                Msg::YamlSyntax {
+            None => Err(Box::new(SyntaxError {
+                kind: K::Syntax {
                     info: "unexpected end of input".into(),
                 },
-            ))),
+                pointer: String::new(),
+                span: None,
+            })),
         }
     }
 
@@ -167,7 +198,7 @@ impl<'a> Builder<'a> {
         self.next()?;
         let (ev, span) = self.next()?;
         if let Event::DocumentStart(_) = ev {
-            return Err(Box::new(err_at(span, "", Msg::YamlMultipleDocuments)));
+            return Err(Box::new(err_at(span, "", K::MultipleDocuments)));
         }
         Ok(value)
     }
@@ -177,8 +208,8 @@ impl<'a> Builder<'a> {
             Event::Scalar(text, style, anchor, tag) => {
                 let v = match resolve_scalar(&text, style, tag.as_deref()) {
                     Ok(v) => v,
-                    Err(msg) => {
-                        self.errors.push(err_at(span, &ptr, msg));
+                    Err(kind) => {
+                        self.errors.push(err_at(span, &ptr, kind));
                         Value::Null
                     }
                 };
@@ -206,24 +237,24 @@ impl<'a> Builder<'a> {
                         Event::MappingEnd => break kspan,
                         Event::Scalar(text, style, anchor, tag) => {
                             if anchor != 0 {
-                                self.errors.push(err_at(kspan, &ptr, Msg::YamlKeyAnchor));
+                                self.errors.push(err_at(kspan, &ptr, K::KeyAnchor));
                             }
                             // The key name is the text as written; a tag is only checked.
                             if tag.is_some() {
-                                if let Err(msg) = resolve_scalar(&text, style, tag.as_deref()) {
-                                    self.errors.push(err_at(kspan, &ptr, msg));
+                                if let Err(kind) = resolve_scalar(&text, style, tag.as_deref()) {
+                                    self.errors.push(err_at(kspan, &ptr, kind));
                                 }
                             }
                             Some(text.into_owned())
                         }
                         Event::Alias(_) => {
-                            self.errors.push(err_at(kspan, &ptr, Msg::YamlKeyAnchor));
+                            self.errors.push(err_at(kspan, &ptr, K::KeyAnchor));
                             None
                         }
                         other => {
                             // Parse and discard the complex key so the event stream stays in sync.
                             self.node(other, kspan, format!("{ptr}/?"))?;
-                            self.errors.push(err_at(kspan, &ptr, Msg::YamlNonScalarKey));
+                            self.errors.push(err_at(kspan, &ptr, K::NonScalarKey));
                             None
                         }
                     };
@@ -238,7 +269,7 @@ impl<'a> Builder<'a> {
                         self.errors.push(err_at(
                             kspan,
                             &child,
-                            Msg::YamlDuplicateKey {
+                            K::DuplicateKey {
                                 key: key.clone(),
                                 first_line,
                             },
@@ -259,7 +290,7 @@ impl<'a> Builder<'a> {
                         return Err(Box::new(err_at(
                             span,
                             &ptr,
-                            Msg::YamlAliasLimit {
+                            K::AliasLimit {
                                 limit: MAX_ALIAS_NODES,
                             },
                         )));
@@ -267,7 +298,7 @@ impl<'a> Builder<'a> {
                     (v.clone(), 0, span)
                 }
                 None => {
-                    self.errors.push(err_at(span, &ptr, Msg::YamlUnknownAlias));
+                    self.errors.push(err_at(span, &ptr, K::UnknownAlias));
                     (Value::Null, 0, span)
                 }
             },
@@ -275,7 +306,7 @@ impl<'a> Builder<'a> {
                 return Err(Box::new(err_at(
                     span,
                     &ptr,
-                    Msg::YamlSyntax {
+                    K::Syntax {
                         info: format!("unexpected event {other:?}"),
                     },
                 )))
@@ -295,7 +326,7 @@ impl<'a> Builder<'a> {
                 self.errors.push(err_at(
                     span,
                     ptr,
-                    Msg::YamlUnsupportedTag {
+                    K::UnsupportedTag {
                         tag: tag.to_string(),
                     },
                 ));
@@ -314,18 +345,18 @@ fn count_nodes(v: &Value) -> usize {
 }
 
 /// Resolves a scalar according to the YAML 1.2 core schema.
-fn resolve_scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, Msg> {
+fn resolve_scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<Value, K> {
     if let Some(tag) = tag {
         // The non-specific tag `!` forces a string.
         if tag.handle == "!" && tag.suffix.is_empty() {
             return Ok(Value::String(text.to_string()));
         }
         if !tag.is_yaml_core_schema() {
-            return Err(Msg::YamlUnsupportedTag {
+            return Err(K::UnsupportedTag {
                 tag: tag.to_string(),
             });
         }
-        let mismatch = || Msg::YamlTagMismatch {
+        let mismatch = || K::TagMismatch {
             tag: tag.to_string(),
             text: text.to_string(),
         };
@@ -344,7 +375,7 @@ fn resolve_scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<V
                 Some(Value::Number(n)) => Ok(Value::Number(n)),
                 _ => Err(mismatch()),
             },
-            _ => Err(Msg::YamlUnsupportedTag {
+            _ => Err(K::UnsupportedTag {
                 tag: tag.to_string(),
             }),
         };
@@ -353,7 +384,7 @@ fn resolve_scalar(text: &str, style: ScalarStyle, tag: Option<&Tag>) -> Result<V
         return Ok(Value::String(text.to_string()));
     }
     if is_non_finite(text) {
-        return Err(Msg::YamlNonFiniteFloat {
+        return Err(K::NonFiniteFloat {
             text: text.to_string(),
         });
     }
@@ -482,16 +513,14 @@ mod tests {
     fn duplicate_keys_are_rejected() {
         let errs = load("a: 1\nb: 2\na: 3\n").err().unwrap();
         assert_eq!(errs.len(), 1);
-        assert!(
-            matches!(errs[0].msg, Msg::YamlDuplicateKey { ref key, first_line: 1 } if key == "a")
-        );
+        assert!(matches!(errs[0].kind, K::DuplicateKey { ref key, first_line: 1 } if key == "a"));
         assert_eq!(errs[0].span.unwrap().start.line, 3);
     }
 
     #[test]
     fn multiple_documents_are_rejected() {
         let errs = load("a: 1\n---\nb: 2\n").err().unwrap();
-        assert_eq!(errs[0].msg, Msg::YamlMultipleDocuments);
+        assert_eq!(errs[0].kind, K::MultipleDocuments);
     }
 
     #[test]
@@ -503,17 +532,17 @@ mod tests {
     #[test]
     fn anchors_and_aliases_on_keys_are_rejected() {
         let errs = load("a: {&k id: 1}\n").err().unwrap();
-        assert_eq!(errs[0].msg, Msg::YamlKeyAnchor);
+        assert_eq!(errs[0].kind, K::KeyAnchor);
         let errs = load("a: &k x\nb: {*k : 2}\n").err().unwrap();
-        assert_eq!(errs[0].msg, Msg::YamlKeyAnchor);
+        assert_eq!(errs[0].kind, K::KeyAnchor);
     }
 
     #[test]
     fn tags_on_keys_are_checked() {
         let errs = load("!foo a: 1\n").err().unwrap();
-        assert!(matches!(errs[0].msg, Msg::YamlUnsupportedTag { .. }));
+        assert!(matches!(errs[0].kind, K::UnsupportedTag { .. }));
         let errs = load("!!int a: 1\n").err().unwrap();
-        assert!(matches!(errs[0].msg, Msg::YamlTagMismatch { .. }));
+        assert!(matches!(errs[0].kind, K::TagMismatch { .. }));
         assert!(load("!!str a: 1\n").is_ok());
     }
 
@@ -526,8 +555,8 @@ mod tests {
         }
         let errs = load(&src).err().unwrap();
         assert_eq!(
-            errs.last().unwrap().msg,
-            Msg::YamlAliasLimit {
+            errs.last().unwrap().kind,
+            K::AliasLimit {
                 limit: MAX_ALIAS_NODES
             }
         );
@@ -536,7 +565,7 @@ mod tests {
     #[test]
     fn syntax_error_has_position() {
         let errs = load("a: [1, 2\n").err().unwrap();
-        assert_eq!(errs[0].rule, rule::YAML);
+        assert!(matches!(errs[0].kind, K::Syntax { .. }));
         assert!(errs[0].span.is_some());
     }
 

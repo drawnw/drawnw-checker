@@ -1,14 +1,12 @@
 [package]
-name = "drawnw-core"
-description = "Validator for drawnw files (JSON Schema + semantic constraints)"
+name = "drawnw-syntax"
+description = "YAML loading for drawnw files: YAML 1.2 core schema values with JSON Pointer to source span maps"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-jsonschema = { version = "0.66.0", default-features = false }
 saphyr-parser = "0.4.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-unicode-width = "0.2"

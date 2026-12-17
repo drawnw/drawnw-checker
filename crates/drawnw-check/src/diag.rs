@@ -2,21 +2,10 @@
 
 use serde::Serialize;
 
+pub use drawnw_syntax::{Pos, Span};
+use drawnw_syntax::{SyntaxError, SyntaxErrorKind};
+
 use crate::i18n::{Lang, Msg};
-
-/// A position in the source text. Both fields are 1-based; `column` counts Unicode scalar values.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-pub struct Pos {
-    pub line: usize,
-    pub column: usize,
-}
-
-/// A range in the source text (`end` is exclusive).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-pub struct Span {
-    pub start: Pos,
-    pub end: Pos,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -97,6 +86,28 @@ impl Diagnostic {
 
     pub fn message(&self, lang: Lang) -> String {
         self.msg.render(lang)
+    }
+}
+
+impl From<SyntaxError> for Diagnostic {
+    /// Reports a YAML reading error under the `YAML` rule.
+    fn from(e: SyntaxError) -> Self {
+        use SyntaxErrorKind as K;
+        let msg = match e.kind {
+            K::Syntax { info } => Msg::YamlSyntax { info },
+            K::DuplicateKey { key, first_line } => Msg::YamlDuplicateKey { key, first_line },
+            K::MultipleDocuments => Msg::YamlMultipleDocuments,
+            K::NonScalarKey => Msg::YamlNonScalarKey,
+            K::UnsupportedTag { tag } => Msg::YamlUnsupportedTag { tag },
+            K::TagMismatch { tag, text } => Msg::YamlTagMismatch { tag, text },
+            K::NonFiniteFloat { text } => Msg::YamlNonFiniteFloat { text },
+            K::UnknownAlias => Msg::YamlUnknownAlias,
+            K::KeyAnchor => Msg::YamlKeyAnchor,
+            K::AliasLimit { limit } => Msg::YamlAliasLimit { limit },
+        };
+        let mut d = Diagnostic::error(rule::YAML, e.pointer, msg);
+        d.span = e.span;
+        d
     }
 }
 

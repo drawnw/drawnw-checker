@@ -26,7 +26,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  wasm:
+  wasi:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,22 +34,41 @@ jobs:
           submodules: true
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown, wasm32-wasip1
+          targets: wasm32-wasip1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # WASI build of the CLI, run under Node's WASI implementation
-      - run: cargo build -p drawnw-check --target wasm32-wasip1 --profile wasm-release
+      - run: cargo build -p drawnw-cli --target wasm32-wasip1 --profile wasm-release
       - run: |
           node --no-warnings scripts/run-wasi.mjs target/wasm32-wasip1/wasm-release/drawnw-check.wasm \
-            /w/crates/drawnw-core/tests/fixtures/valid/reference_example.yaml
-      # Browser / Node bindings
+            /w/crates/drawnw-check/tests/fixtures/valid/reference_example.yaml
+
+  # npm package @drawnw/core (bindings/ts): Node.js and web builds of drawnw-wasm
+  npm:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bindings/ts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: cargo install wasm-bindgen-cli --version "$(cargo metadata --format-version 1 | jq -r '.packages[] | select(.name=="wasm-bindgen") | .version')" --locked
-      - run: cargo build -p drawnw-wasm --target wasm32-unknown-unknown --profile wasm-release
-      - run: wasm-bindgen --target nodejs --out-dir pkg-node target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
-      - run: node scripts/smoke-wasm.cjs pkg-node
-      - run: wasm-bindgen --target web --out-dir pkg target/wasm32-unknown-unknown/wasm-release/drawnw_wasm.wasm
+      - run: npm ci
+      # The generated TypeScript types must match the embedded schema (e.g. after moving the spec submodule).
+      - run: npm run check:types
+      - run: npm run check:version
+      - run: npm run build
+      - run: npm test
+      - run: npm pack
       - uses: actions/upload-artifact@v4
         with:
-          name: drawnw-wasm-web
-          path: pkg
+          name: drawnw-core-npm
+          path: bindings/ts/*.tgz
