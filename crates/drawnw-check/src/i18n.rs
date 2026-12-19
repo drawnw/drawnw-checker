@@ -176,6 +176,11 @@ pub enum Msg {
         field: &'static str,
         value: String,
     },
+    /// An interface address: CIDR, or an address without a prefix length.
+    InvalidInterfaceAddress {
+        field: &'static str,
+        value: String,
+    },
     Ipv6LinkLocal {
         value: String,
     },
@@ -194,6 +199,14 @@ pub enum Msg {
     CableSameDevice {
         device: String,
     },
+}
+
+fn address_example(field: &str) -> &'static str {
+    if field == "ipv6" {
+        "2001:db8::1"
+    } else {
+        "192.0.2.1"
+    }
 }
 
 fn cidr_example(field: &str) -> &'static str {
@@ -474,6 +487,18 @@ impl Msg {
             (InvalidCidr { field, value }, En) => write!(
                 s,
                 "\"{value}\" is not a valid {field} CIDR (e.g. {})",
+                cidr_example(field)
+            ),
+            (InvalidInterfaceAddress { field, value }, Ja) => write!(
+                s,
+                "\"{value}\" は {field} のアドレス (例: {} または {}) として正しくありません",
+                address_example(field),
+                cidr_example(field)
+            ),
+            (InvalidInterfaceAddress { field, value }, En) => write!(
+                s,
+                "\"{value}\" is not a valid {field} address (e.g. {} or {})",
+                address_example(field),
                 cidr_example(field)
             ),
             (Ipv6LinkLocal { value }, Ja) => write!(

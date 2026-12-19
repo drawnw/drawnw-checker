@@ -205,11 +205,11 @@ export interface Interface {
    */
   id: string;
   /**
-   * IPv4アドレス (CIDR形式)
+   * IPv4アドレス
    */
   ipv4?: string | null;
   /**
-   * IPv6アドレス (CIDR形式。自動で付くリンクローカルアドレスは書かない)
+   * IPv6アドレス (自動で付くリンクローカルアドレスは書かない)
    */
   ipv6?: string | null;
   /**
