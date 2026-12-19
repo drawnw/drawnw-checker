@@ -46,7 +46,7 @@ export interface DrawnwDocument {
   /**
    * drawnw スキーマバージョン
    */
-  drawnw: "0.2";
+  drawnw: "0.2.1";
   links?: Link[];
   network: NetworkMeta;
   segments?: Segment[];

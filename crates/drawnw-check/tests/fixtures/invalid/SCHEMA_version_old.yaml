@@ -1,0 +1,4 @@
+# expect: SCHEMA
+# スキーマ: drawnw のバージョンは "0.2.1" 固定。0.2 のファイルは先頭を "0.2.1" に書き換える
+drawnw: "0.2"  # SCHEMA: 0.2.1 ではない
+network: { id: test }
