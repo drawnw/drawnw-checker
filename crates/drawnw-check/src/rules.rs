@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use drawnw_syntax::{escape, SpanMap};
 
-use crate::cidr::Cidr;
+use crate::cidr::{self, Cidr};
 use crate::diag::{rule, Diagnostic};
 use crate::i18n::{Kind, Msg};
 use crate::model::{Doc, Endpoint, LinkType};
@@ -263,22 +263,20 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
             for (fi, field, value) in [(0, "ipv4", &iface.ipv4), (1, "ipv6", &iface.ipv6)] {
                 let Some(value) = value else { continue };
                 let ptr = format!("/devices/{di}/interfaces/{ii}/{field}");
-                // A link-local address with a zone ID is not CIDR, but it is reported as
-                // W-3 below rather than as W-2.
-                let parsed = Cidr::parse(value, fi == 1)
-                    .or_else(|| (fi == 1).then(|| Cidr::parse_scoped_link_local(value))?);
-                let Some(addr) = parsed else {
+                // The prefix length is optional on an interface. A link-local address
+                // with a zone ID is reported as W-3 below rather than as W-2.
+                let Some(addr) = Cidr::parse_interface(value, fi == 1) else {
                     ctx.warn(
                         rule::W2,
                         ptr,
-                        Msg::InvalidCidr {
+                        Msg::InvalidInterfaceAddress {
                             field,
                             value: value.clone(),
                         },
                     );
                     continue;
                 };
-                if addr.is_ipv6_link_local() {
+                if cidr::is_ipv6_link_local(addr) {
                     ctx.warn(
                         rule::W3,
                         ptr,
@@ -296,7 +294,7 @@ pub fn check(doc: &Doc, spans: &SpanMap) -> Vec<Diagnostic> {
                     .iter()
                     .filter_map(|&(id, s)| Some((id, seg_nets[s][fi]?)))
                     .collect();
-                if !nets.is_empty() && !nets.iter().any(|(_, n)| n.contains(addr.addr)) {
+                if !nets.is_empty() && !nets.iter().any(|(_, n)| n.contains(addr)) {
                     ctx.warn(
                         rule::W5,
                         ptr,

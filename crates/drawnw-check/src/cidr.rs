@@ -48,22 +48,34 @@ impl Cidr {
         to_bits(ip) & m == to_bits(self.addr) & m
     }
 
-    /// fe80::/10
-    pub fn is_ipv6_link_local(self) -> bool {
-        matches!(self.addr, IpAddr::V6(a) if a.is_unicast_link_local())
+    /// Parses an interface address and returns the address alone. An interface address
+    /// may be written as CIDR (`addr/prefix`) or as a bare address (`addr`): the prefix
+    /// length is optional there, since nothing checked on an interface depends on it.
+    ///
+    /// An IPv6 link-local address may also carry a zone ID, as `ip addr` prints it
+    /// (`fe80::1%eth0/64`, `fe80::1%eth0`). Such a value is not an address, but calling it
+    /// link-local (W-3) is more helpful than calling it malformed (W-2).
+    pub fn parse_interface(s: &str, v6: bool) -> Option<IpAddr> {
+        let (addr, prefix) = match s.split_once('/') {
+            Some((a, p)) => (a, Some(p)),
+            None => (s, None),
+        };
+        let (addr, scoped) = match addr.split_once('%') {
+            Some((a, zone)) if v6 && !zone.is_empty() => (a, true),
+            Some(_) => return None,
+            None => (addr, false),
+        };
+        let ip = match prefix {
+            Some(p) => Cidr::parse(&format!("{addr}/{p}"), v6)?.addr,
+            None => addr.parse::<IpAddr>().ok().filter(|a| a.is_ipv6() == v6)?,
+        };
+        (!scoped || is_ipv6_link_local(ip)).then_some(ip)
     }
+}
 
-    /// Parses an IPv6 link-local address written with a zone ID, as `ip addr` prints it
-    /// (`fe80::1%eth0/64`). Such a value is not CIDR, but calling it link-local (W-3) is
-    /// more helpful than calling it malformed (W-2).
-    pub fn parse_scoped_link_local(s: &str) -> Option<Cidr> {
-        let (addr, rest) = s.split_once('%')?;
-        let (zone, prefix) = rest.split_once('/')?;
-        if zone.is_empty() {
-            return None;
-        }
-        Cidr::parse(&format!("{addr}/{prefix}"), true).filter(|c| c.is_ipv6_link_local())
-    }
+/// fe80::/10
+pub fn is_ipv6_link_local(ip: IpAddr) -> bool {
+    matches!(ip, IpAddr::V6(a) if a.is_unicast_link_local())
 }
 
 impl fmt::Display for Cidr {
@@ -152,23 +164,43 @@ mod tests {
 
     #[test]
     fn link_local() {
-        assert!(Cidr::parse("fe80::1/64", true)
-            .unwrap()
-            .is_ipv6_link_local());
-        assert!(Cidr::parse("febf::1/64", true)
-            .unwrap()
-            .is_ipv6_link_local());
-        assert!(!Cidr::parse("fec0::1/64", true)
-            .unwrap()
-            .is_ipv6_link_local());
+        assert!(is_ipv6_link_local("fe80::1".parse().unwrap()));
+        assert!(is_ipv6_link_local("febf::1".parse().unwrap()));
+        assert!(!is_ipv6_link_local("fec0::1".parse().unwrap()));
+        assert!(!is_ipv6_link_local("10.0.0.1".parse().unwrap()));
     }
 
     #[test]
-    fn scoped_link_local() {
-        assert!(Cidr::parse("fe80::1%eth0/64", true).is_none());
-        assert!(Cidr::parse_scoped_link_local("fe80::1%eth0/64").is_some());
-        assert!(Cidr::parse_scoped_link_local("fe80::1/64").is_none());
-        assert!(Cidr::parse_scoped_link_local("fe80::1%/64").is_none());
-        assert!(Cidr::parse_scoped_link_local("2001:db8::1%eth0/64").is_none());
+    fn interface_addresses() {
+        let ok = |s: &str, v6: bool| Cidr::parse_interface(s, v6).map(|a| a.to_string());
+        // CIDR or bare address.
+        assert_eq!(
+            ok("192.168.100.1/24", false).as_deref(),
+            Some("192.168.100.1")
+        );
+        assert_eq!(ok("192.168.100.1", false).as_deref(), Some("192.168.100.1"));
+        assert_eq!(ok("2001:db8::1/64", true).as_deref(), Some("2001:db8::1"));
+        assert_eq!(ok("2001:db8::1", true).as_deref(), Some("2001:db8::1"));
+        // Zone ID on a link-local address, with or without a prefix length.
+        assert_eq!(ok("fe80::1%eth0/64", true).as_deref(), Some("fe80::1"));
+        assert_eq!(ok("fe80::1%eth0", true).as_deref(), Some("fe80::1"));
+        for (bad, v6) in [
+            ("10.0.0.256", false),
+            ("10.0.0.256/24", false),
+            ("10.0.0.1/33", false),
+            ("10.0.0.1/", false),
+            ("010.0.0.1", false),
+            ("10.0.0.1%eth0", false),
+            ("2001:db8::1", false),
+            ("192.0.2.1", true),
+            ("fe80::1%/64", true),
+            ("fe80::1%", true),
+            ("2001:db8::1%eth0/64", true),
+            ("2001:db8::1%eth0", true),
+            ("host", false),
+            ("", false),
+        ] {
+            assert!(Cidr::parse_interface(bad, v6).is_none(), "{bad}");
+        }
     }
 }
